@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="go test oracle2/delphi" type="GoTestRunConfiguration" factoryName="Go Test" nameIsGenerated="true">
+    <module name="oracle2" />
+    <working_directory value="$PROJECT_DIR$/delphi" />
+    <root_directory value="$PROJECT_DIR$" />
+    <kind value="PACKAGE" />
+    <package value="oracle2/delphi" />
+    <directory value="$PROJECT_DIR$" />
+    <filePath value="$PROJECT_DIR$" />
+    <framework value="gotest" />
+    <method v="2" />
+  </configuration>
+</component>
