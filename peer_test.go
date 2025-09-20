@@ -8,13 +8,13 @@ import (
 )
 
 func TestPeer_NickName(t *testing.T) {
-	alice := getAlice(t)
+	alice := getTestPrincipal(t, "crimson-meadow")
 	allie := alice.AsPeer()
 	assert.Equal(t, alice.NickName(), allie.NickName())
 }
 
 func TestPeer_Save(t *testing.T) {
-	allie := getAlice(t).AsPeer()
+	allie := getTestPrincipal(t, "crimson-meadow").AsPeer()
 	buf := new(bytes.Buffer)
 	err := allie.Save(buf)
 	assert.NoError(t, err)

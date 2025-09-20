@@ -8,47 +8,46 @@ import (
 
 type props = map[string]string
 
-type peerStore = map[delphi.PublicKey]bool
-
 type Principal struct {
 	Props   props          `json:"props"`
 	KeyPair delphi.KeyPair `json:"keypair"`
 	Peers   peerStore      `json:"peers"`
 }
 
-//func (pr *Principal) MarshalJSON() ([]byte, error) {
-//	pr.Props["nick"] = pr.NickName()
-//	return json.Marshal(pr)
-//}
-//
-//func (pr *Principal) UnmarshalJSON(b []byte) error {
-//	err := json.Unmarshal(b, pr)
-//	if err != nil {
-//		return err
-//	}
-//	delete(pr.Props, "nick")
-//	return nil
-//}
-
-func (pr *Principal) Save(w io.Writer) error {
-	//pr.MustBeValid()
-	//enc := json.NewEncoder(w)
-	//enc.SetIndent("", "\t")
-	//return enc.Encode(pr)
-	j, err := json.Marshal(pr)
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(j)
-	return err
+func (pr *Principal) SaveJSON(w io.Writer) error {
+	pr.MustBeValid()
+	pr.expound()
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "\t")
+	return enc.Encode(pr)
 }
 
-func LoadPrincipal(r io.Reader) (*Principal, error) {
+func (pr *Principal) initialize() {
+	pr.Props = make(map[string]string)
+	pr.Peers = make(peerStore)
+}
+
+// expound adds derived values to Props.
+// Good for situations where you want maximum context.
+func (pr *Principal) expound() {
+	pr.MustBeValid()
+	nick := pr.NickName()
+	pr.Props["nick"] = nick
+}
+
+// condense removes derived values from Props.
+// Good for brevity and avoiding confusion about which values are derived and which are not.
+func (pr *Principal) condense() {
+	pr.MustBeValid()
+	delete(pr.Props, "nick")
+}
+
+func LoadJSON(r io.Reader) (*Principal, error) {
 	p := new(Principal)
-	p.Props = make(props)
-	p.Peers = make(peerStore)
+	p.initialize()
 	dec := json.NewDecoder(r)
 	err := dec.Decode(p)
+	p.condense()
 	return p, err
 }
 
@@ -56,12 +55,10 @@ func NewPrincipal(randy io.Reader) *Principal {
 	keypair := delphi.NewKeyPair(randy)
 	keypair[0].MustBeValid()
 	keypair[1].MustBeValid()
-	props := make(props)
-	return &Principal{
-		Props:   props,
-		KeyPair: keypair,
-		Peers:   make(peerStore),
-	}
+	p := &Principal{KeyPair: keypair}
+	p.initialize()
+	p.expound()
+	return p
 }
 
 func (pr *Principal) MustBeValid() {
@@ -69,6 +66,9 @@ func (pr *Principal) MustBeValid() {
 	pr.KeyPair[1].MustBeValid()
 	if pr.Props == nil {
 		panic("nil props")
+	}
+	if pr.Peers == nil {
+		panic("nil peers")
 	}
 }
 
@@ -83,4 +83,14 @@ func (pr *Principal) AsPeer() Peer {
 		Props:     pr.Props,
 		PublicKey: pr.KeyPair.PublicKey(),
 	}
+}
+
+func (pr *Principal) AddPeer(peer Peer) {
+	pr.MustBeValid()
+	pr.Peers[peer.PublicKey] = peer.Props
+}
+
+func (pr *Principal) HasPeer(pub delphi.PublicKey) bool {
+	_, ok := pr.Peers[pub]
+	return ok
 }

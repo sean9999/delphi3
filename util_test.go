@@ -17,33 +17,33 @@ func (f fakeRand) Read(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-func generateAlice(t testing.TB) {
+func generatePrincipal(t testing.TB, seed int) *Principal {
 	t.Helper()
-	alice := NewPrincipal(fakeRand(1))
-
+	prince := NewPrincipal(fakeRand(seed))
 	buf := new(bytes.Buffer)
-	err := alice.Save(buf)
+	err := prince.SaveJSON(buf)
 	assert.NoError(t, err)
-	err = os.WriteFile("testdata/alice.priv.json", buf.Bytes(), 0666)
+	name := prince.NickName()
+	err = os.WriteFile("testdata/"+name+".priv.json", buf.Bytes(), 0666)
 	assert.NoError(t, err)
+	return prince
 }
 
-func getAlice(t testing.TB) *Principal {
+func getTestPrincipal(t testing.TB, name string) *Principal {
 	t.Helper()
-	f, err := os.Open("testdata/alice.priv.json")
+	f, err := os.Open("testdata/" + name + ".priv.json")
 	assert.NoError(t, err)
-	alice, err := LoadPrincipal(f)
+	p, err := LoadJSON(f)
 	assert.NoError(t, err)
-	return alice
+	return p
 }
 
-func saveAlice(t testing.TB, alice *Principal) {
+func savePrincipal(t testing.TB, alice *Principal) {
 	t.Helper()
-	//f, err := os.Open("testdata/alice.priv.json")
-	//assert.NoError(t, err)
 	buf := new(bytes.Buffer)
-	err := alice.Save(buf)
+	err := alice.SaveJSON(buf)
 	assert.NoError(t, err)
-	err = os.WriteFile("testdata/alice.priv.json", buf.Bytes(), 0666)
+	nick := alice.NickName()
+	err = os.WriteFile("testdata/"+nick+".priv.json", buf.Bytes(), 0666)
 	assert.NoError(t, err)
 }

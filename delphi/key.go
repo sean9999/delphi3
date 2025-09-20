@@ -120,6 +120,10 @@ func (k Key) String() string {
 	return fmt.Sprintf("%x%x", k[0][:], k[1][:])
 }
 
+func (k PublicKey) String() string {
+	return fmt.Sprintf("%x%x", k[0][:], k[1][:])
+}
+
 func KeyFromString(s string) (Key, error) {
 	bin, err := hex.DecodeString(s)
 	if err != nil {

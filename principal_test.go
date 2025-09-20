@@ -28,21 +28,16 @@ func TestNewPrincipal(t *testing.T) {
 	})
 }
 
-func TestPoo(t *testing.T) {
-	generateAlice(t)
-}
-
 func TestLoadPrincipal(t *testing.T) {
-
-	alice := getAlice(t)
+	alice := getTestPrincipal(t, "alice")
 	alice.Props["favourite colour"] = "blue"
 	nick := alice.NickName()
-	assert.Equal(t, "restless-mountain", nick)
+	assert.Equal(t, "falling-dawn", nick)
 	assert.Equal(t, "blue", alice.Props["favourite colour"])
 }
 
 func TestPrincipal_AsPeer(t *testing.T) {
-	alice := getAlice(t)
+	alice := getTestPrincipal(t, "falling-dawn")
 	peer := alice.AsPeer()
 	buf := new(bytes.Buffer)
 	err := peer.Save(buf)
@@ -68,10 +63,10 @@ func TestPrincipal_MustBeValid(t *testing.T) {
 }
 
 func TestPrincipal_Save(t *testing.T) {
-	alice := getAlice(t)
+	alice := getTestPrincipal(t, "alice")
 	alice.Props["favourite band"] = "Nirvana"
 	buf := new(bytes.Buffer)
-	err := alice.Save(buf)
+	err := alice.SaveJSON(buf)
 	assert.NoError(t, err)
 	keyExists := bytes.Contains(buf.Bytes(), []byte("favourite band"))
 	valExists := bytes.Contains(buf.Bytes(), []byte("Nirvana"))
@@ -80,14 +75,15 @@ func TestPrincipal_Save(t *testing.T) {
 }
 
 func TestPrincipal_SavePeers(t *testing.T) {
-	alice := getAlice(t)
+	alice := NewPrincipal(fakeRand(1))
 	bob := NewPrincipal(fakeRand(3)).AsPeer()
 	carl := NewPrincipal(fakeRand(4)).AsPeer()
 	dan := NewPrincipal(fakeRand(5)).AsPeer()
-
-	alice.Peers[bob.PublicKey] = false
-	alice.Peers[carl.PublicKey] = true
-	alice.Peers[dan.PublicKey] = false
-
-	saveAlice(t, alice)
+	alice.AddPeer(bob)
+	alice.AddPeer(carl)
+	alice.AddPeer(dan)
+	assert.True(t, alice.HasPeer(bob.PublicKey))
+	someKey := delphi.NewKey(fakeRand(7))
+	assert.False(t, alice.HasPeer(delphi.PublicKey(someKey)))
+	assert.Len(t, alice.Peers, 3)
 }
