@@ -14,8 +14,8 @@ func (d deterministicReader) Read(p []byte) (n int, err error) {
 	return len(p), nil
 }
 
-// determiRand produces a deterministic randomness generator.
-func determiRand(t testing.TB, i byte) io.Reader {
+// dRand produces a deterministic randomness generator.
+func dRand(t testing.TB, i byte) io.Reader {
 	t.Helper()
 	return deterministicReader(i)
 }

@@ -38,15 +38,6 @@ coverage:
 	@echo "  - Text summary: go tool cover -func=coverage.out"
 	@echo "  - HTML report: open coverage.html"
 
-coverage-summary:
-	go test -coverprofile=coverage.out ./...
-	go tool cover -func=coverage.out
-
-coverage-html:
-	go test -coverprofile=coverage.out ./...
-	go tool cover -html=coverage.out -o coverage.html
-	@echo "HTML coverage report generated: coverage.html"
-
 coverage-check:
 	@go test -coverprofile=coverage.out ./... > /dev/null
 	@COVERAGE=$$(go tool cover -func=coverage.out | grep total | awk '{print $$3}' | sed 's/%//'); \

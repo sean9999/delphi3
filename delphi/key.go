@@ -38,6 +38,10 @@ func (k PublicKey) Signing() SubKey {
 	return SubKey(k[1][:])
 }
 
+func (k PublicKey) Bytes() []byte {
+	return Key(k).Bytes()
+}
+
 func (k PrivateKey) Signing() SubKey {
 	return SubKey(k[1][:])
 }

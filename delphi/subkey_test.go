@@ -67,7 +67,7 @@ func TestSubkeyFromString(t *testing.T) {
 }
 
 func TestNewSubKey(t *testing.T) {
-	randy := determiRand(t, 5)
+	randy := dRand(t, 5)
 	sk1 := newSubKey(randy)
 	assert.Equal(t, "0505050505050505050505050505050505050505050505050505050505050505", sk1.String())
 }

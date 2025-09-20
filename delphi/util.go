@@ -57,7 +57,7 @@ func generateSharedSecret(counterPartyPubKey []byte, randomness io.Reader) (shar
 
 	//	ephemeralPublicKey will be sent over the wire.
 	//	sharedSecret will not. That's what we use to encrypt our message
-	//	Counterpary will be able to calculate it using their private key and ephemeral public key.
+	//	Counterparty will be able to calculate it using their private key and ephemeral public key.
 	return sharedSecret, ephemeralPubKey, nil
 }
 

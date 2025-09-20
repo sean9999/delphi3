@@ -4,10 +4,15 @@ import (
 	"crypto"
 	"crypto/ecdh"
 	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding"
 	"encoding/hex"
 	"fmt"
 	"io"
-	"oracle2/message"
+
+	"golang.org/x/crypto/chacha20poly1305"
+	"golang.org/x/crypto/curve25519"
+	"golang.org/x/crypto/hkdf"
 )
 
 type KeyPair [2]Key
@@ -111,12 +116,14 @@ func (kp KeyPair) String() string {
 //	return k[0]
 //}
 
+var _ crypto.Signer = KeyPair{}
+
 // Sign signs a digest. This satisfies crypto.Signer.
-//func (k KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) {
-//	privkey := ed25519.PrivateKey(k.PrivateKey().Signing().Bytes())
-//	sig := ed25519.Sign(privkey, digest)
-//	return sig, nil
-//}
+func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) {
+	privkey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
+	sig := ed25519.Sign(privkey, digest)
+	return sig, nil
+}
 
 //var _ crypto.Signer = (*KeyPair)(nil)
 //
@@ -133,36 +140,110 @@ func (kp KeyPair) String() string {
 
 var _ crypto.Decrypter = KeyPair{}
 
+func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byte) bool {
+	pubBytes, err := asBytes(pubKey)
+	if err != nil {
+		return false
+	}
+	return ed25519.Verify(pubBytes, digest, signature)
+}
+
 func (kp KeyPair) Public() crypto.PublicKey {
-	//TODO implement me
-	//panic("implement me")
 	return kp.PublicKey()
 }
 
 func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) {
-	opts, ok := cryptoOpts.(message.DecrypterOpts)
+	opts, ok := cryptoOpts.(map[string][]byte)
 	if !ok {
 		return nil, fmt.Errorf("invalid options")
 	}
 	sharedSec, err := extractSharedSecret(
-		opts.EphemeralKey,
+		opts["EphemeralKey"],
 		kp.PrivateKey().Encryption().Bytes(),
 		kp.PublicKey().Encryption().Bytes())
-	plaintext, err = decrypt(sharedSec, msg, opts.Nonce, opts.AAD)
+	plaintext, err = decrypt(sharedSec, msg, opts["Nonce"], opts["AAD"])
 	return plaintext, err
 }
 
-func (kp KeyPair) decryptMessage(msg *message.Message) error {
-
-	sharedSec, err := extractSharedSecret(
-		msg.EphemeralKey,
-		k.PrivateKey().Encryption().Bytes(),
-		k.PublicKey().Encryption().Bytes())
-
-	plain, err := decrypt(sharedSec, msg.PlainText, msg.Nonce, msg.AAD)
+func (kp KeyPair) SymmetricEncrypt(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) {
+	sealer, err := chacha20poly1305.New(sec)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	return sealer.Seal(nil, nonce, plainText, aad), nil
+}
+
+// asBytes takes a thing and tries its best to return it as a byte-slice.
+func asBytes(thing any) ([]byte, error) {
+	data, ok := thing.([]byte)
+	if ok {
+		return data, nil
+	}
+	byter, ok := thing.(interface {
+		Bytes() []byte
+	})
+	if ok {
+		return byter.Bytes(), nil
+	}
+	marshaller, ok := thing.(encoding.BinaryMarshaler)
+	if !ok {
+		return nil, fmt.Errorf("not a binary marshaler")
+	}
+	data, err := marshaller.MarshalBinary()
+	return data, err
+}
+
+func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) {
+
+	pubKey, ok := recipient.(PublicKey)
+	if !ok {
+		return nil, nil, fmt.Errorf("unexpected recipient key")
 	}
 
-	return nil
+	counterPartyPubKey := pubKey.Encryption().Bytes()
+
+	//	generate an ephemeral private key
+	ephemeralPrivKey := make([]byte, curve25519.ScalarSize)
+	if _, err := randomness.Read(ephemeralPrivKey); err != nil {
+		return nil, nil, err
+	}
+
+	//	extract the public key from it
+	ephemeralPubKey, err = curve25519.X25519(ephemeralPrivKey, curve25519.Basepoint)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	//	derive a key from the counterparty's public key and ephemeral private key
+	secretScalar, err := curve25519.X25519(ephemeralPrivKey, counterPartyPubKey)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	//	our salt is the ephemeral public key plus the counterparty's public key
+	salt := make([]byte, len(ephemeralPubKey)+len(counterPartyPubKey))
+	copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
+	copy(salt[len(ephemeralPubKey):], counterPartyPubKey)
+
+	//	derive a symmetric key. This is our shared secret
+	h := hkdf.New(sha256.New, secretScalar, salt, []byte(GLOBAL_SALT))
+	sharedSecret = make([]byte, chacha20poly1305.KeySize)
+	if _, err := io.ReadFull(h, sharedSecret); err != nil {
+		return nil, nil, err
+	}
+
+	//	ephemeralPublicKey will be sent over the wire.
+	//	sharedSecret will not. That's what we use to encrypt our message
+	//	Counterparty will be able to calculate it using their private key and ephemeral public key.
+	return sharedSecret, ephemeralPubKey, nil
 }
+
+//
+
+//
+//var _ Encrypter = KeyPair{}
+//
+//func (kp KeyPair) Encrypt(randy io.Reader, msg []byte, recipient crypto.PublicKey, opts *EncrypterOpts) ([]byte, error) {
+//	return nil, nil
+//
+//}

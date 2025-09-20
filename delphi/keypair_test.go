@@ -8,7 +8,7 @@ import (
 
 func determinisitcKeyPair(t testing.TB, seed byte) KeyPair {
 	t.Helper()
-	randy := determiRand(t, seed)
+	randy := dRand(t, seed)
 	kp := NewKeyPair(randy)
 	return kp
 }

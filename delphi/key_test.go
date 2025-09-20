@@ -192,8 +192,8 @@ func TestKeyFromString(t *testing.T) {
 }
 
 func TestKey_Equal(t *testing.T) {
-	alice := NewKey(determiRand(t, 1))
-	bob := NewKey(determiRand(t, 2))
+	alice := NewKey(dRand(t, 1))
+	bob := NewKey(dRand(t, 2))
 	alice2, err := KeyFromBytes(alice.Bytes())
 	assert.NoError(t, err)
 	assert.True(t, alice.Equal(alice2))
@@ -201,7 +201,7 @@ func TestKey_Equal(t *testing.T) {
 }
 
 //func TestKey_Read(t *testing.T) {
-//	alice := NewKey(determiRand(t, 1))
+//	alice := NewKey(dRand(t, 1))
 //	buf := make([]byte, 64)
 //	i, err := alice.Read(buf)
 //	assert.NoError(t, err)
