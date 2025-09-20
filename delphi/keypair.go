@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 
@@ -16,6 +17,25 @@ import (
 )
 
 type KeyPair [2]Key
+
+func (kp KeyPair) MarshalJSON() ([]byte, error) {
+	str := kp.String()
+	return json.Marshal(str)
+}
+
+func (kp *KeyPair) UnmarshalJSON(data []byte) error {
+	var hexString string
+	err := json.Unmarshal(data, &hexString)
+	if err != nil {
+		return err
+	}
+	bin, err := hex.DecodeString(hexString)
+	if err != nil {
+		return err
+	}
+	_, err = kp.Write(bin)
+	return err
+}
 
 func (kp KeyPair) Bytes() []byte {
 	kp.MustBeValid()
@@ -111,11 +131,7 @@ func (kp KeyPair) String() string {
 	return hex.EncodeToString(kp.Bytes())
 }
 
-// This satisfies crypto.Signer and crypto.Decrypter.
-//func (k KeyPair) Public() crypto.PublicKey {
-//	return k[0]
-//}
-
+// KeyPair implements crypto.Signer
 var _ crypto.Signer = KeyPair{}
 
 // Sign signs a digest. This satisfies crypto.Signer.

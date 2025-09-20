@@ -32,6 +32,21 @@ func TestKey_Bytes(t *testing.T) {
 	assert.Equal(t, k1.String(), k2.String())
 }
 
+func TestKey_JSON(t *testing.T) {
+	randy := deterministicReader(t, 5)
+	k1 := NewKey(randy)
+
+	j, err := k1.MarshalJSON()
+	assert.NoError(t, err)
+
+	k2 := new(Key)
+	err = k2.UnmarshalJSON(j)
+	assert.NoError(t, err)
+
+	assert.True(t, k1.Equal(*k2))
+
+}
+
 func TestKeyFromBytes(t *testing.T) {
 
 	t.Run("zero byte-slice produces zeroKey, which is an error", func(t *testing.T) {

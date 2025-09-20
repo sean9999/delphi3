@@ -55,15 +55,13 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">oracle2/delphi/key.go (85.4%)</option>
+				<option value="file0">oracle2/delphi/key.go (97.6%)</option>
 				
-				<option value="file1">oracle2/delphi/keypair.go (21.2%)</option>
+				<option value="file1">oracle2/delphi/keypair.go (88.0%)</option>
 				
-				<option value="file2">oracle2/delphi/subkey.go (90.9%)</option>
+				<option value="file2">oracle2/delphi/subkey.go (100.0%)</option>
 				
-				<option value="file3">oracle2/delphi/util.go (0.0%)</option>
-				
-				<option value="file4">oracle2/message/message.go (91.9%)</option>
+				<option value="file3">oracle2/message/message.go (92.2%)</option>
 				
 				</select>
 			</div>
@@ -105,23 +103,23 @@ func (k Key) Bytes() []byte <span class="cov8" title="1">{
         return append(k[0][:], k[1][:]...)
 }</span>
 
-func (k PrivateKey) Encryption() SubKey <span class="cov0" title="0">{
+func (k PrivateKey) Encryption() SubKey <span class="cov8" title="1">{
         return SubKey(k[0][:])
 }</span>
 
-func (k PublicKey) Encryption() SubKey <span class="cov0" title="0">{
+func (k PublicKey) Encryption() SubKey <span class="cov8" title="1">{
         return SubKey(k[0][:])
 }</span>
 
-func (k PublicKey) Signing() SubKey <span class="cov0" title="0">{
+func (k PublicKey) Signing() SubKey <span class="cov8" title="1">{
         return SubKey(k[1][:])
 }</span>
 
-func (k PublicKey) Bytes() []byte <span class="cov0" title="0">{
+func (k PublicKey) Bytes() []byte <span class="cov8" title="1">{
         return Key(k).Bytes()
 }</span>
 
-func (k PrivateKey) Signing() SubKey <span class="cov0" title="0">{
+func (k PrivateKey) Signing() SubKey <span class="cov8" title="1">{
         return SubKey(k[1][:])
 }</span>
 
@@ -222,22 +220,22 @@ func (kp KeyPair) MustBeValid() <span class="cov8" title="1">{
         kp[1].MustBeValid()
 }</span>
 
-func (kp KeyPair) Write(p []byte) (int, error) <span class="cov0" title="0">{
+func (kp *KeyPair) Write(p []byte) (int, error) <span class="cov8" title="1">{
 
         const keySize = subKeySize * 2
 
-        if len(p) &lt; keySize*2 </span><span class="cov0" title="0">{
+        if len(p) &lt; keySize*2 </span><span class="cov8" title="1">{
                 return 0, io.ErrShortWrite
         }</span>
-        <span class="cov0" title="0">_, err := kp[0].Write(p[:keySize])
+        <span class="cov8" title="1">_, err := kp[0].Write(p[:keySize])
         if err != nil </span><span class="cov0" title="0">{
                 return 0, err
         }</span>
-        <span class="cov0" title="0">_, err = kp[1].Write(p[keySize : keySize*2])
+        <span class="cov8" title="1">_, err = kp[1].Write(p[keySize:])
         if err != nil </span><span class="cov0" title="0">{
                 return 0, err
         }</span>
-        <span class="cov0" title="0">return keySize * 2, nil</span>
+        <span class="cov8" title="1">return keySize * 2, nil</span>
 }
 
 // NewKeyPair generates valid ed25519 and X25519 keys
@@ -291,12 +289,12 @@ func (kp KeyPair) PrivateKey() PrivateKey <span class="cov8" title="1">{
         return PrivateKey(kp[1])
 }</span>
 
-// A PrivateSigningKey is contains both private and public key material. That's just how ed25519 works
-func (kp KeyPair) PrivateSigningKey() Key <span class="cov0" title="0">{
+// A PrivateSigningKey contains both private and public key material. That's just how ed25519 works
+func (kp KeyPair) PrivateSigningKey() Key <span class="cov8" title="1">{
         bin1 := kp.PrivateKey().Signing().Bytes()
         bin2 := kp.PublicKey().Signing().Bytes()
         k := new(Key)
-        k.Write(append(bin1, bin2...))
+        _, _ = k.Write(append(bin1, bin2...))
         return *k
 }</span>
 
@@ -306,96 +304,107 @@ func (kp KeyPair) String() string <span class="cov8" title="1">{
         return hex.EncodeToString(kp.Bytes())
 }</span>
 
-// This satisfies crypto.Signer and crypto.Decrypter.
-//func (k KeyPair) Public() crypto.PublicKey {
-//        return k[0]
-//}
-
+// KeyPair implements crypto.Signer
 var _ crypto.Signer = KeyPair{}
 
 // Sign signs a digest. This satisfies crypto.Signer.
-func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) <span class="cov0" title="0">{
-        privkey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
-        sig := ed25519.Sign(privkey, digest)
+func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) <span class="cov8" title="1">{
+        privKey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
+        sig := ed25519.Sign(privKey, digest)
         return sig, nil
 }</span>
 
-//var _ crypto.Signer = (*KeyPair)(nil)
-//
-//var _ crypto.Decrypter = (*KeyPair)(nil)
-//
-//type Encrypter interface {
-//        Encrypt(rand io.Reader, msg []byte, opts any) ([]byte, error)
-//}
-//
-//func (k KeyPair) Encrypt(rand io.Reader, plainTxt []byte, recipient crypto.PublicKey, opts any) ([]byte, error) {
-//        msg, ok := opts.(Message)
-//
-//}
-
 var _ crypto.Decrypter = KeyPair{}
 
-func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byte) bool <span class="cov0" title="0">{
+func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byte) bool <span class="cov8" title="1">{
         pubBytes, err := asBytes(pubKey)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return false
         }</span>
-        <span class="cov0" title="0">return ed25519.Verify(pubBytes, digest, signature)</span>
+        <span class="cov8" title="1">return ed25519.Verify(pubBytes, digest, signature)</span>
 }
 
-func (kp KeyPair) Public() crypto.PublicKey <span class="cov0" title="0">{
+func (kp KeyPair) Public() crypto.PublicKey <span class="cov8" title="1">{
         return kp.PublicKey()
 }</span>
 
-func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) <span class="cov0" title="0">{
+// extractSharedSecret calculates a shared secret using a shared ephemeral public key, and the principal's own key material.
+// This is possible because the ephemeral key was generated using the recipient's public key.
+func (kp KeyPair) extractSharedSecret(ephemeralPubKey []byte) ([]byte, error) <span class="cov8" title="1">{
+        recipientPrivKey := kp.PrivateKey().Encryption().Bytes()
+        recipientPubKey := kp.PublicKey().Encryption().Bytes()
+        sharedScalar, err := curve25519.X25519(recipientPrivKey, ephemeralPubKey)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">salt := make([]byte, len(ephemeralPubKey)+len(recipientPubKey))
+        copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
+        copy(salt[len(ephemeralPubKey):], recipientPubKey)
+
+        h := hkdf.New(sha256.New, sharedScalar, salt, []byte(GlobalSalt))
+        sharedSecret := make([]byte, chacha20poly1305.KeySize)
+        if _, err := io.ReadFull(h, sharedSecret); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">return sharedSecret, nil</span>
+}
+
+func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) <span class="cov8" title="1">{
         opts, ok := cryptoOpts.(map[string][]byte)
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("invalid options")
         }</span>
-        <span class="cov0" title="0">sharedSec, err := extractSharedSecret(
-                opts["EphemeralKey"],
-                kp.PrivateKey().Encryption().Bytes(),
-                kp.PublicKey().Encryption().Bytes())
-        plaintext, err = decrypt(sharedSec, msg, opts["Nonce"], opts["AAD"])
+        //sharedSec, err := extractSharedSecret(
+        //        opts["EphemeralKey"],
+        //        kp.PrivateKey().Encryption().Bytes(),
+        //        kp.PublicKey().Encryption().Bytes())
+
+        <span class="cov8" title="1">sharedSec, err := kp.extractSharedSecret(opts["EphemeralKey"])
+
+        cipher, err := chacha20poly1305.New(sharedSec)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">plaintext, err = cipher.Open(nil, opts["Nonce"], msg, opts["AAD"])
         return plaintext, err</span>
 }
 
-func (kp KeyPair) SymmetricEncrypt(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) <span class="cov0" title="0">{
+func (kp KeyPair) SymmetricEncrypt(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) <span class="cov8" title="1">{
         sealer, err := chacha20poly1305.New(sec)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        <span class="cov0" title="0">return sealer.Seal(nil, nonce, plainText, aad), nil</span>
+        <span class="cov8" title="1">return sealer.Seal(nil, nonce, plainText, aad), nil</span>
 }
 
 // asBytes takes a thing and tries its best to return it as a byte-slice.
-func asBytes(thing any) ([]byte, error) <span class="cov0" title="0">{
+func asBytes(thing any) ([]byte, error) <span class="cov8" title="1">{
         data, ok := thing.([]byte)
-        if ok </span><span class="cov0" title="0">{
+        if ok </span><span class="cov8" title="1">{
                 return data, nil
         }</span>
-        <span class="cov0" title="0">byter, ok := thing.(interface {
+        <span class="cov8" title="1">byter, ok := thing.(interface {
                 Bytes() []byte
         })
-        if ok </span><span class="cov0" title="0">{
+        if ok </span><span class="cov8" title="1">{
                 return byter.Bytes(), nil
         }</span>
-        <span class="cov0" title="0">marshaller, ok := thing.(encoding.BinaryMarshaler)
-        if !ok </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">marshaler, ok := thing.(encoding.BinaryMarshaler)
+        if !ok </span><span class="cov8" title="1">{
                 return nil, fmt.Errorf("not a binary marshaler")
         }</span>
-        <span class="cov0" title="0">data, err := marshaller.MarshalBinary()
-        return data, err</span>
+        <span class="cov8" title="1">return marshaler.MarshalBinary()</span>
 }
 
-func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) <span class="cov0" title="0">{
+func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) <span class="cov8" title="1">{
 
         pubKey, ok := recipient.(PublicKey)
-        if !ok </span><span class="cov0" title="0">{
+        if !ok </span><span class="cov8" title="1">{
                 return nil, nil, fmt.Errorf("unexpected recipient key")
         }</span>
 
-        <span class="cov0" title="0">counterPartyPubKey := pubKey.Encryption().Bytes()
+        <span class="cov8" title="1">counterPartyPubKey := pubKey.Encryption().Bytes()
 
         //        generate an ephemeral private key
         ephemeralPrivKey := make([]byte, curve25519.ScalarSize)
@@ -404,24 +413,24 @@ func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.Pu
         }</span>
 
         //        extract the public key from it
-        <span class="cov0" title="0">ephemeralPubKey, err = curve25519.X25519(ephemeralPrivKey, curve25519.Basepoint)
+        <span class="cov8" title="1">ephemeralPubKey, err = curve25519.X25519(ephemeralPrivKey, curve25519.Basepoint)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, nil, err
         }</span>
 
         //        derive a key from the counterparty's public key and ephemeral private key
-        <span class="cov0" title="0">secretScalar, err := curve25519.X25519(ephemeralPrivKey, counterPartyPubKey)
+        <span class="cov8" title="1">secretScalar, err := curve25519.X25519(ephemeralPrivKey, counterPartyPubKey)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, nil, err
         }</span>
 
         //        our salt is the ephemeral public key plus the counterparty's public key
-        <span class="cov0" title="0">salt := make([]byte, len(ephemeralPubKey)+len(counterPartyPubKey))
+        <span class="cov8" title="1">salt := make([]byte, len(ephemeralPubKey)+len(counterPartyPubKey))
         copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
         copy(salt[len(ephemeralPubKey):], counterPartyPubKey)
 
         //        derive a symmetric key. This is our shared secret
-        h := hkdf.New(sha256.New, secretScalar, salt, []byte(GLOBAL_SALT))
+        h := hkdf.New(sha256.New, secretScalar, salt, []byte(GlobalSalt))
         sharedSecret = make([]byte, chacha20poly1305.KeySize)
         if _, err := io.ReadFull(h, sharedSecret); err != nil </span><span class="cov0" title="0">{
                 return nil, nil, err
@@ -430,18 +439,8 @@ func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.Pu
         //        ephemeralPublicKey will be sent over the wire.
         //        sharedSecret will not. That's what we use to encrypt our message
         //        Counterparty will be able to calculate it using their private key and ephemeral public key.
-        <span class="cov0" title="0">return sharedSecret, ephemeralPubKey, nil</span>
+        <span class="cov8" title="1">return sharedSecret, ephemeralPubKey, nil</span>
 }
-
-//
-
-//
-//var _ Encrypter = KeyPair{}
-//
-//func (kp KeyPair) Encrypt(randy io.Reader, msg []byte, recipient crypto.PublicKey, opts *EncrypterOpts) ([]byte, error) {
-//        return nil, nil
-//
-//}
 </pre>
 		
 		<pre class="file" id="file2" style="display: none">package delphi
@@ -475,7 +474,7 @@ func (s SubKey) String() string <span class="cov8" title="1">{
         return hex.EncodeToString(s[:])
 }</span>
 
-func (s SubKey) Bytes() []byte <span class="cov0" title="0">{
+func (s SubKey) Bytes() []byte <span class="cov8" title="1">{
         return s[:]
 }</span>
 
@@ -491,116 +490,19 @@ func subkeyFromString(s string) (SubKey, error) <span class="cov8" title="1">{
 
 func newSubKey(randy io.Reader) SubKey <span class="cov8" title="1">{
         sk := SubKey{}
-        randy.Read(sk[:])
+        _, _ = randy.Read(sk[:])
         return sk
 }</span>
 </pre>
 		
-		<pre class="file" id="file3" style="display: none">package delphi
+		<pre class="file" id="file3" style="display: none">package message
 
 import (
-        "crypto/sha256"
-        "errors"
-        "io"
-
-        "golang.org/x/crypto/chacha20poly1305"
-        "golang.org/x/crypto/curve25519"
-        "golang.org/x/crypto/hkdf"
-)
-
-const GLOBAL_SALT = "oracle/v2"
-
-var ErrDelphi = errors.New("delphi")
-
-var ErrNoEphemeralKey = errors.New("no ephemeral key")
-var ErrEncryptionFailed = errors.New("encryption failed")
-var ErrDecryptionFailed = errors.New("decryption failed")
-var UniversalNonce []byte = make([]byte, chacha20poly1305.NonceSize)
-
-type encrypter struct{}
-type decrypter struct{}
-
-// generate an ephemeral X25519 key-pair, and derive a shared secret from it and the recipient's public key
-func generateSharedSecret(counterPartyPubKey []byte, randomness io.Reader) (sharedSecret []byte, ephemeralPubKey []byte, err error) <span class="cov0" title="0">{
-
-        //        generate an ephemeral private key
-        ephemeralPrivKey := make([]byte, curve25519.ScalarSize)
-        if _, err := randomness.Read(ephemeralPrivKey); err != nil </span><span class="cov0" title="0">{
-                return nil, nil, err
-        }</span>
-
-        //        extract the public key from it
-        <span class="cov0" title="0">ephemeralPubKey, err = curve25519.X25519(ephemeralPrivKey, curve25519.Basepoint)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, nil, err
-        }</span>
-
-        //        derive a key from the counterparty's public key and ephemeral private key
-        <span class="cov0" title="0">secretScalar, err := curve25519.X25519(ephemeralPrivKey, counterPartyPubKey)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, nil, err
-        }</span>
-
-        //        our salt is the ephemeral public key plus the counterparty's public key
-        <span class="cov0" title="0">salt := make([]byte, len(ephemeralPubKey)+len(counterPartyPubKey))
-        copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
-        copy(salt[len(ephemeralPubKey):], counterPartyPubKey)
-
-        //        derive a symetric key. This is our shared secret
-        h := hkdf.New(sha256.New, secretScalar, salt, []byte(GLOBAL_SALT))
-        sharedSecret = make([]byte, chacha20poly1305.KeySize)
-        if _, err := io.ReadFull(h, sharedSecret); err != nil </span><span class="cov0" title="0">{
-                return nil, nil, err
-        }</span>
-
-        //        ephemeralPublicKey will be sent over the wire.
-        //        sharedSecret will not. That's what we use to encrypt our message
-        //        Counterparty will be able to calculate it using their private key and ephemeral public key.
-        <span class="cov0" title="0">return sharedSecret, ephemeralPubKey, nil</span>
-}
-
-func extractSharedSecret(ephemeralPubKey, recipientPrivKey, recipientPubKey []byte) ([]byte, error) <span class="cov0" title="0">{
-
-        sharedScalar, err := curve25519.X25519(recipientPrivKey, ephemeralPubKey)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
-
-        <span class="cov0" title="0">salt := make([]byte, len(ephemeralPubKey)+len(recipientPubKey))
-        copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
-        copy(salt[len(ephemeralPubKey):], recipientPubKey)
-
-        h := hkdf.New(sha256.New, sharedScalar, salt, []byte(GLOBAL_SALT))
-        sharedSecret := make([]byte, chacha20poly1305.KeySize)
-        if _, err := io.ReadFull(h, sharedSecret); err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
-        <span class="cov0" title="0">return sharedSecret, nil</span>
-}
-
-func encrypt(sharedSec, plainText, nonce []byte, aad []byte) ([]byte, error) <span class="cov0" title="0">{
-        aead, err := chacha20poly1305.New(sharedSec)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
-        <span class="cov0" title="0">return aead.Seal(nil, nonce, plainText, aad), nil</span>
-}
-
-func decrypt(sharedSec, cipherText, nonce []byte, aad []byte) ([]byte, error) <span class="cov0" title="0">{
-        aead, err := chacha20poly1305.New(sharedSec)
-        if err != nil </span><span class="cov0" title="0">{
-                return nil, err
-        }</span>
-        <span class="cov0" title="0">return aead.Open(nil, nonce, cipherText, aad)</span>
-}
-</pre>
-		
-		<pre class="file" id="file4" style="display: none">package message
-
-import (
+        "bytes"
         "crypto"
         "crypto/sha256"
         "encoding"
+        "encoding/binary"
         "errors"
         "fmt"
         "io"
@@ -699,8 +601,13 @@ func asBytes(thing any) ([]byte, error) <span class="cov8" title="1">{
                 return byter.Bytes(), nil
         }</span>
         <span class="cov8" title="1">marshaller, ok := thing.(encoding.BinaryMarshaler)
-        data, err := marshaller.MarshalBinary()
-        return data, err</span>
+        if ok </span><span class="cov8" title="1">{
+                return marshaller.MarshalBinary()
+        }</span>
+        //        encode directly to binary and hope for the best
+        <span class="cov8" title="1">buf := new(bytes.Buffer)
+        err := binary.Write(buf, binary.LittleEndian, thing)
+        return buf.Bytes(), err</span>
 }
 
 func (msg *Message) Decrypt(recipient crypto.Decrypter) error <span class="cov8" title="1">{

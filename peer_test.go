@@ -1,0 +1,25 @@
+package oracle
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestPeer_NickName(t *testing.T) {
+	alice := getAlice(t)
+	allie := alice.AsPeer()
+	assert.Equal(t, alice.NickName(), allie.NickName())
+}
+
+func TestPeer_Save(t *testing.T) {
+	allie := getAlice(t).AsPeer()
+	buf := new(bytes.Buffer)
+	err := allie.Save(buf)
+	assert.NoError(t, err)
+	keypairExists := bytes.Contains(buf.Bytes(), []byte("keypair"))
+	pubkeyExists := bytes.Contains(buf.Bytes(), []byte("pubkey"))
+	assert.False(t, keypairExists)
+	assert.True(t, pubkeyExists)
+}

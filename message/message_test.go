@@ -200,6 +200,22 @@ func TestAsBytes(t *testing.T) {
 		assert.Equal(t, b1, b2)
 	})
 
+	t.Run("custom type whose underlying type is a byte-slice", func(t *testing.T) {
+		type custard []byte
+		b1 := custard("hello world")
+		b2, err := asBytes(b1)
+		assert.NoError(t, err)
+		assert.ElementsMatch(t, b1, b2)
+	})
+
+	t.Run("custom type whose underlying type is something else", func(t *testing.T) {
+		type custard string
+		b1 := custard("hello world")
+		b2, err := asBytes(b1)
+		assert.Error(t, err)
+		assert.Nil(t, b2)
+	})
+
 	t.Run("a binaryMarshaler", func(t *testing.T) {
 		t1 := time.Date(2023, 12, 25, 15, 30, 45, 123456789, time.UTC)
 		data, err := asBytes(t1)

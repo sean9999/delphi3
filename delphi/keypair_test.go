@@ -43,7 +43,7 @@ func TestNewKeyPair(t *testing.T) {
 		// Should not panic on validation
 		assert.NotPanics(t, func() { kp.MustBeValid() })
 
-		// Keys should be different
+		// KeyPair should be different
 		assert.NotEqual(t, kp[0], kp[1])
 
 		// Public and private keys should be different

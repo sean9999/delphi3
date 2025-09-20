@@ -1,9 +1,11 @@
 package message
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/sha256"
 	"encoding"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -102,8 +104,13 @@ func asBytes(thing any) ([]byte, error) {
 		return byter.Bytes(), nil
 	}
 	marshaller, ok := thing.(encoding.BinaryMarshaler)
-	data, err := marshaller.MarshalBinary()
-	return data, err
+	if ok {
+		return marshaller.MarshalBinary()
+	}
+	//	encode directly to binary and hope for the best
+	buf := new(bytes.Buffer)
+	err := binary.Write(buf, binary.LittleEndian, thing)
+	return buf.Bytes(), err
 }
 
 func (msg *Message) Decrypt(recipient crypto.Decrypter) error {
