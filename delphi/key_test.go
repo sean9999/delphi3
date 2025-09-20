@@ -12,19 +12,19 @@ import (
 
 func TestKey_MustBeValid(t *testing.T) {
 
-	t.Run("zerokey is invalid", func(t *testing.T) {
+	t.Run("zeroKey is invalid", func(t *testing.T) {
 		assert.Panics(t, func() { ZeroKey.MustBeValid() })
 	})
 
 	t.Run("this non zero key should be valid", func(t *testing.T) {
-		randy := deterministicReader(5)
+		randy := deterministicReader(t, 5)
 		k := NewKey(randy)
 		assert.NotPanics(t, func() { k.MustBeValid() })
 	})
 }
 
 func TestKey_Bytes(t *testing.T) {
-	randy := deterministicReader(5)
+	randy := deterministicReader(t, 5)
 	k1 := NewKey(randy)
 	bin := k1.Bytes()
 	k2, err := KeyFromBytes(bin)
@@ -59,8 +59,8 @@ func TestKeyFromBytes(t *testing.T) {
 
 	t.Run("happy path", func(t *testing.T) {
 		data := make([]byte, 64)
-		randy := deterministicReader(3)
-		randy.Read(data)
+		randy := deterministicReader(t, 3)
+		_, _ = randy.Read(data)
 		k, err := KeyFromBytes(data)
 		assert.NoError(t, err)
 		assert.False(t, k.Equal(ZeroKey))
@@ -81,8 +81,8 @@ func TestKey_Write(t *testing.T) {
 	t.Run("happy path", func(t *testing.T) {
 		k := new(Key)
 		data := make([]byte, 64)
-		randy := deterministicReader(7)
-		randy.Read(data)
+		randy := deterministicReader(t, 7)
+		_, _ = randy.Read(data)
 
 		i, err := k.Write(data)
 		assert.NoError(t, err)
@@ -123,7 +123,7 @@ func Test_KeyFromString(t *testing.T) {
 
 func TestKey_Read(t *testing.T) {
 
-	randy := deterministicReader(5)
+	randy := deterministicReader(t, 5)
 
 	sixtyFourBytesOfRandomData := make([]byte, 64)
 	_, err := rand.Read(sixtyFourBytesOfRandomData)
@@ -230,8 +230,8 @@ func TestKeyFromString(t *testing.T) {
 }
 
 func TestKey_Equal(t *testing.T) {
-	alice := NewKey(dRand(t, 1))
-	bob := NewKey(dRand(t, 2))
+	alice := NewKey(deterministicReader(t, 1))
+	bob := NewKey(deterministicReader(t, 2))
 	alice2, err := KeyFromBytes(alice.Bytes())
 	assert.NoError(t, err)
 	assert.True(t, alice.Equal(alice2))
@@ -239,35 +239,35 @@ func TestKey_Equal(t *testing.T) {
 }
 
 func TestPrivateKey_Methods(t *testing.T) {
-	randy := deterministicReader(7)
+	randy := deterministicReader(t, 7)
 	k := NewKey(randy)
 	privKey := PrivateKey(k)
 
 	t.Run("Encryption", func(t *testing.T) {
 		encSubKey := privKey.Encryption()
-		assert.Equal(t, k[0], SubKey(encSubKey))
+		assert.Equal(t, k[0], encSubKey)
 	})
 
 	t.Run("Signing", func(t *testing.T) {
 		sigSubKey := privKey.Signing()
-		assert.Equal(t, k[1], SubKey(sigSubKey))
+		assert.Equal(t, k[1], sigSubKey)
 	})
 }
 
 // Test PublicKey and PrivateKey type methods
 func TestPublicKey_Methods(t *testing.T) {
-	randy := deterministicReader(5)
+	randy := deterministicReader(t, 5)
 	k := NewKey(randy)
 	pubKey := PublicKey(k)
 
 	t.Run("Encryption", func(t *testing.T) {
 		encSubKey := pubKey.Encryption()
-		assert.Equal(t, k[0], SubKey(encSubKey))
+		assert.Equal(t, k[0], encSubKey)
 	})
 
 	t.Run("Signing", func(t *testing.T) {
 		sigSubKey := pubKey.Signing()
-		assert.Equal(t, k[1], SubKey(sigSubKey))
+		assert.Equal(t, k[1], sigSubKey)
 	})
 
 	t.Run("Bytes", func(t *testing.T) {
@@ -278,7 +278,7 @@ func TestPublicKey_Methods(t *testing.T) {
 
 func TestNewKey(t *testing.T) {
 	t.Run("with valid reader", func(t *testing.T) {
-		randy := deterministicReader(3)
+		randy := deterministicReader(t, 3)
 		k := NewKey(randy)
 		assert.False(t, k.Equal(ZeroKey))
 		expected := "0303030303030303030303030303030303030303030303030303030303030303" +
@@ -301,7 +301,7 @@ func TestKey_String(t *testing.T) {
 	})
 
 	t.Run("non-zero key", func(t *testing.T) {
-		k := NewKey(deterministicReader(1))
+		k := NewKey(deterministicReader(t, 1))
 		expected := "0101010101010101010101010101010101010101010101010101010101010101" +
 			"0101010101010101010101010101010101010101010101010101010101010101"
 		assert.Equal(t, expected, k.String())

@@ -27,7 +27,7 @@ func (kp KeyPair) MustBeValid() {
 	kp[1].MustBeValid()
 }
 
-func (kp KeyPair) Write(p []byte) (int, error) {
+func (kp *KeyPair) Write(p []byte) (int, error) {
 
 	const keySize = subKeySize * 2
 
@@ -38,7 +38,7 @@ func (kp KeyPair) Write(p []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	_, err = kp[1].Write(p[keySize : keySize*2])
+	_, err = kp[1].Write(p[keySize:])
 	if err != nil {
 		return 0, err
 	}
@@ -139,16 +139,45 @@ func (kp KeyPair) Public() crypto.PublicKey {
 	return kp.PublicKey()
 }
 
+// extractSharedSecret calculates a shared secret using a shared ephemeral public key, and the principal's own key material.
+// This is possible because the ephemeral key was generated using the recipient's public key.
+func (kp KeyPair) extractSharedSecret(ephemeralPubKey []byte) ([]byte, error) {
+	recipientPrivKey := kp.PrivateKey().Encryption().Bytes()
+	recipientPubKey := kp.PublicKey().Encryption().Bytes()
+	sharedScalar, err := curve25519.X25519(recipientPrivKey, ephemeralPubKey)
+	if err != nil {
+		return nil, err
+	}
+
+	salt := make([]byte, len(ephemeralPubKey)+len(recipientPubKey))
+	copy(salt[:len(ephemeralPubKey)], ephemeralPubKey)
+	copy(salt[len(ephemeralPubKey):], recipientPubKey)
+
+	h := hkdf.New(sha256.New, sharedScalar, salt, []byte(GlobalSalt))
+	sharedSecret := make([]byte, chacha20poly1305.KeySize)
+	if _, err := io.ReadFull(h, sharedSecret); err != nil {
+		return nil, err
+	}
+	return sharedSecret, nil
+}
+
 func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) {
 	opts, ok := cryptoOpts.(map[string][]byte)
 	if !ok {
 		return nil, fmt.Errorf("invalid options")
 	}
-	sharedSec, err := extractSharedSecret(
-		opts["EphemeralKey"],
-		kp.PrivateKey().Encryption().Bytes(),
-		kp.PublicKey().Encryption().Bytes())
-	plaintext, err = decrypt(sharedSec, msg, opts["Nonce"], opts["AAD"])
+	//sharedSec, err := extractSharedSecret(
+	//	opts["EphemeralKey"],
+	//	kp.PrivateKey().Encryption().Bytes(),
+	//	kp.PublicKey().Encryption().Bytes())
+
+	sharedSec, err := kp.extractSharedSecret(opts["EphemeralKey"])
+
+	cipher, err := chacha20poly1305.New(sharedSec)
+	if err != nil {
+		return nil, err
+	}
+	plaintext, err = cipher.Open(nil, opts["Nonce"], msg, opts["AAD"])
 	return plaintext, err
 }
 
@@ -172,12 +201,11 @@ func asBytes(thing any) ([]byte, error) {
 	if ok {
 		return byter.Bytes(), nil
 	}
-	marshaller, ok := thing.(encoding.BinaryMarshaler)
+	marshaler, ok := thing.(encoding.BinaryMarshaler)
 	if !ok {
 		return nil, fmt.Errorf("not a binary marshaler")
 	}
-	data, err := marshaller.MarshalBinary()
-	return data, err
+	return marshaler.MarshalBinary()
 }
 
 func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) {
@@ -213,7 +241,7 @@ func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.Pu
 	copy(salt[len(ephemeralPubKey):], counterPartyPubKey)
 
 	//	derive a symmetric key. This is our shared secret
-	h := hkdf.New(sha256.New, secretScalar, salt, []byte(GLOBAL_SALT))
+	h := hkdf.New(sha256.New, secretScalar, salt, []byte(GlobalSalt))
 	sharedSecret = make([]byte, chacha20poly1305.KeySize)
 	if _, err := io.ReadFull(h, sharedSecret); err != nil {
 		return nil, nil, err

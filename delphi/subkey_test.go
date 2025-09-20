@@ -1,6 +1,7 @@
 package delphi
 
 import (
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,7 +68,21 @@ func TestSubkeyFromString(t *testing.T) {
 }
 
 func TestNewSubKey(t *testing.T) {
-	randy := dRand(t, 5)
+	randy := deterministicReader(t, 5)
 	sk1 := newSubKey(randy)
 	assert.Equal(t, "0505050505050505050505050505050505050505050505050505050505050505", sk1.String())
+}
+
+type generator byte
+
+func (g generator) Read(p []byte) (n int, err error) {
+	for i := range p {
+		p[i] = byte(g)
+	}
+	return len(p), nil
+}
+
+func deterministicReader(t testing.TB, seed int) io.Reader {
+	t.Helper()
+	return generator(seed)
 }
