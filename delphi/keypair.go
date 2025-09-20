@@ -96,12 +96,12 @@ func (kp KeyPair) PrivateKey() PrivateKey {
 	return PrivateKey(kp[1])
 }
 
-// A PrivateSigningKey is contains both private and public key material. That's just how ed25519 works
+// A PrivateSigningKey contains both private and public key material. That's just how ed25519 works
 func (kp KeyPair) PrivateSigningKey() Key {
 	bin1 := kp.PrivateKey().Signing().Bytes()
 	bin2 := kp.PublicKey().Signing().Bytes()
 	k := new(Key)
-	k.Write(append(bin1, bin2...))
+	_, _ = k.Write(append(bin1, bin2...))
 	return *k
 }
 
@@ -120,23 +120,10 @@ var _ crypto.Signer = KeyPair{}
 
 // Sign signs a digest. This satisfies crypto.Signer.
 func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) {
-	privkey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
-	sig := ed25519.Sign(privkey, digest)
+	privKey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
+	sig := ed25519.Sign(privKey, digest)
 	return sig, nil
 }
-
-//var _ crypto.Signer = (*KeyPair)(nil)
-//
-//var _ crypto.Decrypter = (*KeyPair)(nil)
-//
-//type Encrypter interface {
-//	Encrypt(rand io.Reader, msg []byte, opts any) ([]byte, error)
-//}
-//
-//func (k KeyPair) Encrypt(rand io.Reader, plainTxt []byte, recipient crypto.PublicKey, opts any) ([]byte, error) {
-//	msg, ok := opts.(Message)
-//
-//}
 
 var _ crypto.Decrypter = KeyPair{}
 
@@ -237,13 +224,3 @@ func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.Pu
 	//	Counterparty will be able to calculate it using their private key and ephemeral public key.
 	return sharedSecret, ephemeralPubKey, nil
 }
-
-//
-
-//
-//var _ Encrypter = KeyPair{}
-//
-//func (kp KeyPair) Encrypt(randy io.Reader, msg []byte, recipient crypto.PublicKey, opts *EncrypterOpts) ([]byte, error) {
-//	return nil, nil
-//
-//}

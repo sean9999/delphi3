@@ -45,6 +45,6 @@ func subkeyFromString(s string) (SubKey, error) {
 
 func newSubKey(randy io.Reader) SubKey {
 	sk := SubKey{}
-	randy.Read(sk[:])
+	_, _ = randy.Read(sk[:])
 	return sk
 }
