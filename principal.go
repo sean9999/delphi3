@@ -2,6 +2,8 @@ package oracle
 
 import (
 	"encoding/json"
+	"encoding/pem"
+	"errors"
 	"io"
 	"oracle2/delphi"
 )
@@ -12,6 +14,35 @@ type Principal struct {
 	Props   props          `json:"props"`
 	KeyPair delphi.KeyPair `json:"keypair"`
 	Peers   peerStore      `json:"peers"`
+}
+
+func (pr *Principal) MarshalPEM() ([]byte, error) {
+	pr.expound()
+	block := &pem.Block{
+		Type:    "ORACLE PRIVATE KEY",
+		Headers: pr.Props,
+		Bytes:   pr.KeyPair.Bytes(),
+	}
+	bin := pem.EncodeToMemory(block)
+	return bin, nil
+}
+
+func (pr *Principal) UnmarshalPEM(data []byte) error {
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return errors.New("PEM decode failed")
+	}
+	if block.Type != "ORACLE PRIVATE KEY" {
+		return errors.New("wrong PEM type: " + block.Type)
+	}
+	_, err := pr.KeyPair.Write(block.Bytes)
+	if err != nil {
+		return err
+	}
+	pr.Props = block.Headers
+	pr.Peers = make(peerStore)
+	pr.condense()
+	return nil
 }
 
 func (pr *Principal) SaveJSON(w io.Writer) error {

@@ -24,7 +24,6 @@ type Message struct {
 }
 
 func NewMessage(randy io.Reader) *Message {
-
 	msg := Message{}
 	if randy != nil {
 		nonce := make([]byte, chacha20poly1305.NonceSize)

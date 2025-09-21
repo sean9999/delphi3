@@ -3,6 +3,7 @@ package oracle
 import (
 	"bytes"
 	"oracle2/delphi"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -86,4 +87,60 @@ func TestPrincipal_SavePeers(t *testing.T) {
 	someKey := delphi.NewKey(fakeRand(7))
 	assert.False(t, alice.HasPeer(delphi.PublicKey(someKey)))
 	assert.Len(t, alice.Peers, 3)
+}
+
+func TestPrincipal_MarshalPEM(t *testing.T) {
+
+	t.Run("plain jane", func(t *testing.T) {
+		dawn := getTestPrincipal(t, "falling-dawn")
+		bin, err := dawn.MarshalPEM()
+		assert.NoError(t, err)
+		isPriv := bytes.Contains(bin, []byte("PRIVATE KEY"))
+		hasNick := bytes.Contains(bin, []byte("falling-dawn"))
+		assert.True(t, isPriv)
+		assert.True(t, hasNick)
+	})
+
+	t.Run("fancy nancy create", func(t *testing.T) {
+		prince := NewPrincipal(fakeRand(5))
+		prince.Props["favourite colour"] = "blue"
+		prince.Props["favourite band"] = "Nirvana"
+		nick := prince.NickName()
+		assert.Equal(t, "damp-night", nick)
+		bin, err := prince.MarshalPEM()
+		assert.NoError(t, err)
+		hasBand := bytes.Contains(bin, []byte("favourite band"))
+		hasNirvana := bytes.Contains(bin, []byte("Nirvana"))
+		hasBlue := bytes.Contains(bin, []byte("blue"))
+		assert.True(t, hasBand)
+		assert.True(t, hasNirvana)
+		assert.True(t, hasBlue)
+	})
+
+	t.Run("fancy nancy read", func(t *testing.T) {
+		bin, err := os.ReadFile("testdata/damp-night.principal.pem")
+		assert.NoError(t, err)
+		dampNight := new(Principal)
+		err = dampNight.UnmarshalPEM(bin)
+		assert.NoError(t, err)
+		assert.Equal(t, "damp-night", dampNight.NickName())
+		assert.Equal(t, "Nirvana", dampNight.Props["favourite band"])
+		jack := NewPrincipal(fakeRand(5)).AsPeer()
+		assert.Len(t, dampNight.Peers, 0)
+		dampNight.AddPeer(jack)
+		assert.Len(t, dampNight.Peers, 1)
+	})
+}
+
+func TestPrincipal_UnmarshalPEM(t *testing.T) {
+	bin, err := os.ReadFile("testdata/falling-dawn.principal.pem")
+	assert.NoError(t, err)
+	prince := new(Principal)
+	err = prince.UnmarshalPEM(bin)
+	assert.NoError(t, err)
+	assert.Equal(t, "falling-dawn", prince.NickName())
+	assert.Len(t, prince.Peers, 0)
+	jack := NewPrincipal(fakeRand(9)).AsPeer()
+	prince.AddPeer(jack)
+	assert.Len(t, prince.Peers, 1)
 }
