@@ -5,16 +5,21 @@ import (
 	"crypto"
 	"crypto/sha256"
 	"encoding"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"runtime"
 
+	smap "github.com/sean9999/go-stable-map"
 	"github.com/vmihailenco/msgpack/v5"
 	"golang.org/x/crypto/chacha20poly1305"
 )
+
+const NonceSize = chacha20poly1305.NonceSize
 
 type Message struct {
 	PlainText    []byte `json:"plain,omitempty" msgpack:"plain,omitempty"`
@@ -28,7 +33,7 @@ type Message struct {
 func NewMessage(randy io.Reader) *Message {
 	msg := Message{}
 	if randy != nil {
-		nonce := make([]byte, chacha20poly1305.NonceSize)
+		nonce := make([]byte, NonceSize)
 		_, _ = randy.Read(nonce)
 		msg.Nonce = nonce
 	}
@@ -80,7 +85,7 @@ func (msg *Message) Digest() ([]byte, error) {
 
 func (msg *Message) Serialize() []byte {
 	//	since we know what a message is made of, we know that msgpack.Marshal will always pass
-	//	TODO: test this assumption using fuzzing
+	//	There is a fuzzing test to test this assumption
 	b, _ := msgpack.Marshal(msg)
 	return b
 }
@@ -138,6 +143,14 @@ type SymmetricEncrypter interface {
 
 func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e SymmetricEncrypter) error {
 
+	if len(msg.Nonce) == 0 {
+		msg.Nonce = make([]byte, NonceSize)
+		randy.Read(msg.Nonce)
+	}
+	if msg.PlainText == nil {
+		return errors.New("no plain text to encrypt")
+	}
+
 	sec, eph, err := e.GenerateSharedSecret(randy, recipient)
 	if err != nil {
 		return fmt.Errorf("could not encrypt. %w", err)
@@ -149,6 +162,10 @@ func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e Symme
 	msg.EphemeralKey = eph
 	msg.CipherText = cipherText
 	msg.PlainText = nil
+
+	//	run garbage collection because we don't want to leak the plain text
+	runtime.GC()
+
 	return nil
 }
 
@@ -211,25 +228,36 @@ func (msg *Message) Body() []byte {
 
 func aadToHeaders(aad []byte) (headers map[string]string) {
 	headers = make(map[string]string)
-	err := msgpack.Unmarshal(aad, &headers)
+	sm := smap.From(headers)
+	err := sm.UnmarshalBinary(aad)
+	if err == nil {
+		headers = sm.AsMap()
+	}
 	if err != nil {
-		headers["aad"] = fmt.Sprintf("%x", aad)
-		return nil
+		//	if this is plain old binary data, encode it as base64
+		headers["aad"] = base64.StdEncoding.EncodeToString(aad)
 	}
 	return headers
 }
 
 func (msg *Message) ToPEM() pem.Block {
-	msg.MustValidate()
 	headers := aadToHeaders(msg.AAD)
-	headers["nonce"] = fmt.Sprintf("%x", msg.Nonce)
-	headers["eph"] = fmt.Sprintf("%x", msg.EphemeralKey)
-	headers["sig"] = fmt.Sprintf("%x", msg.Signature)
+	if msg.Nonce != nil {
+		headers["nonce"] = fmt.Sprintf("%x", msg.Nonce)
+	}
+	if msg.EphemeralKey != nil {
+		headers["eph"] = fmt.Sprintf("%x", msg.EphemeralKey)
+	}
+	if msg.Signature != nil {
+		headers["sig"] = fmt.Sprintf("%x", msg.Signature)
+	}
 	pemType := headers["pemType"]
 	if pemType == "" {
 		if msg.IsEncrypted() {
 			headers["encrypted"] = "true"
 			pemType = "ORACLE ENCRYPTED MESSAGE"
+		} else {
+			pemType = "ORACLE MESSAGE"
 		}
 	}
 	delete(headers, "pemType")
@@ -241,56 +269,81 @@ func (msg *Message) ToPEM() pem.Block {
 	return block
 }
 
-func (msg *Message) reconstituteFromPEM(block *pem.Block) error {
+func extractFields(ptr *map[string]string) (encrypted bool, nonce, sig, eph, aad []byte, err error) {
+	headers := *ptr
 
-	headers := block.Headers
-	headers["pemType"] = block.Type
-
-	//msg := Message{}
-	if headers["encrypted"] == "true" {
-		msg.CipherText = block.Bytes
-	} else {
-		msg.PlainText = block.Bytes
+	if headers["encrypted"] == "true" || headers["encrypted"] == "yes" || headers["encrypted"] == "1" {
+		encrypted = true
 	}
 	delete(headers, "encrypted")
 
 	if headers["nonce"] != "" {
-		nonce, err := hex.DecodeString(headers["nonce"])
+		nonce, err = hex.DecodeString(headers["nonce"])
 		if err != nil {
-			return fmt.Errorf("could not decode nonce. %w", err)
+			return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode nonce. %w", err)
 		}
-		msg.Nonce = nonce
 	}
 	delete(headers, "nonce")
 
 	if headers["sig"] != "" {
-		sig, err := hex.DecodeString(headers["sig"])
+		sig, err = hex.DecodeString(headers["sig"])
 		if err != nil {
-			return fmt.Errorf("could not decode signature. %w", err)
+			return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode signature. %w", err)
 		}
-		msg.Signature = sig
 	}
 	delete(headers, "sig")
 
 	if headers["eph"] != "" {
-		eph, err := hex.DecodeString(headers["eph"])
+		eph, err = hex.DecodeString(headers["eph"])
 		if err != nil {
-			return fmt.Errorf("could not decode ephemeral key. %w", err)
+			return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode ephemeral key. %w", err)
 		}
-		msg.EphemeralKey = eph
 	}
 	delete(headers, "eph")
 
-	aad, err := msgpack.Marshal(headers)
-	if err != nil {
-		return err
+	//	if there is exactly one remaining key, and it's called "aad", we're good
+	if len(headers) == 1 && headers["aad"] != "" {
+		dst := make([]byte, 0, base64.StdEncoding.DecodedLen(len(headers["aad"])))
+		_, err = base64.StdEncoding.Decode(dst, []byte(headers["aad"]))
+		if err != nil {
+			return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode aad. %w", err)
+		}
+		delete(headers, "aad")
+		return encrypted, nonce, sig, eph, aad, err
 	}
+
+	//	if there is more than zero remaining keys, none of them can be called "aad".
+	//	therefore, aad becomes a binary-encoded map of these headers
+	if _, exists := headers["aad"]; !exists {
+		aad, err = smap.LexicalFrom(headers).MarshalBinary()
+		return encrypted, nonce, sig, eph, aad, err
+	}
+
+	//	if there are no custom headers at all, there is no AAD, which is fine.
+	if len(headers) == 0 {
+		return encrypted, nonce, sig, eph, aad, err
+	}
+
+	//	It is an error to have an aad header and any other custom header(s).
+	err = fmt.Errorf("there was an aad header in addition to %v", headers)
+	return encrypted, nonce, sig, eph, aad, err
+
+}
+
+func (msg *Message) reconstituteFromPEM(block *pem.Block) error {
+	headers := block.Headers
+	headers["pemType"] = block.Type
+	encrypted, nonce, sig, eph, aad, err := extractFields(&headers)
+	if encrypted {
+		msg.CipherText = block.Bytes
+	} else {
+		msg.PlainText = block.Bytes
+	}
+	msg.Nonce = nonce
+	msg.EphemeralKey = eph
+	msg.Signature = sig
 	msg.AAD = aad
-	err = msg.Validate()
-	if err != nil {
-		return fmt.Errorf("could not reconstitute message from PEM. %w", err)
-	}
-	return nil
+	return err
 }
 
 func (msg *Message) MarshalPEM() ([]byte, error) {

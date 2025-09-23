@@ -7,19 +7,19 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
-	"maps"
 	"oracle2/delphi"
+	"os"
 	"testing"
 	"time"
 
+	smap "github.com/sean9999/go-stable-map"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vmihailenco/msgpack/v5"
 	"golang.org/x/crypto/chacha20poly1305"
 )
-
-// --- Mocks ---
 
 type mockRand byte
 
@@ -95,6 +95,7 @@ func (m *mockEncrypter) SymmetricEncrypt(_ []byte, plainText []byte, _ []byte, _
 // --- Tests ---
 
 func TestNewMessage(t *testing.T) {
+
 	t.Run("with reader", func(t *testing.T) {
 		msg := NewMessage(mockRand(1))
 		require.NotNil(t, msg)
@@ -221,6 +222,26 @@ func TestMessage_Digest(t *testing.T) {
 		dig, err := msg.Digest()
 		assert.NoError(t, err)
 		assert.Equal(t, "0707070707070707070707074d8c17f1ec5b98a761706549bdff277d00944c28bf4f5bca132922e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hex.EncodeToString(dig))
+	})
+
+	t.Run("encrypt a message with no initial nonce", func(t *testing.T) {
+		alice := alice(t)
+		bob := bob(t)
+		msg := new(Message)
+		msg.PlainText = []byte("hello world")
+		err := msg.Encrypt(randy, bob.PublicKey(), alice)
+		assert.NoError(t, err)
+		dig, err := msg.Digest()
+		assert.NoError(t, err)
+		assert.Equal(t, "0707070707070707070707074d8c17f1ec5b98a761706549bdff277d00944c28bf4f5bca132922e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hex.EncodeToString(dig))
+	})
+
+	t.Run("you can't encrypt a message with no plain text", func(t *testing.T) {
+		alice := alice(t)
+		bob := bob(t)
+		msg := new(Message)
+		err := msg.Encrypt(randy, bob.PublicKey(), alice)
+		assert.Error(t, err)
 	})
 
 }
@@ -415,9 +436,22 @@ func TestMessage_Body(t *testing.T) {
 }
 
 func TestMessage_PEM(t *testing.T) {
+
+	sm := smap.LexicalFrom(map[string]string{"pemType": "CUSTOM", "foo": "bar"})
+	bin, err := sm.MarshalBinary()
+	assert.NoError(t, err)
+
 	msg := &Message{
 		PlainText:    []byte("pem test"),
-		AAD:          mustMarshal(map[string]string{"pemType": "CUSTOM", "foo": "bar"}),
+		AAD:          bin,
+		Nonce:        []byte("123456789012"),
+		EphemeralKey: []byte("ephkey"),
+		Signature:    []byte("siggy"),
+	}
+
+	msgWithBinaryAAD := &Message{
+		PlainText:    []byte("pem test"),
+		AAD:          []byte("hello aad."),
 		Nonce:        []byte("123456789012"),
 		EphemeralKey: []byte("ephkey"),
 		Signature:    []byte("siggy"),
@@ -443,15 +477,8 @@ func TestMessage_PEM(t *testing.T) {
 		assert.Equal(t, msg.EphemeralKey, newMsg.EphemeralKey)
 		assert.Equal(t, msg.Signature, newMsg.Signature)
 
-		//	compare AAD
-		m1 := mustUnmarshal(msg.AAD)
-		m2 := mustUnmarshal(newMsg.AAD)
-
-		mapsAreSame := maps.Equal(m1, m2)
-
-		assert.True(t, mapsAreSame)
-
-		assert.Equal(t, msg.AAD, newMsg.AAD)
+		// why does this fail?
+		assert.Equal(t, string(msg.AAD), string(newMsg.AAD))
 	})
 
 	t.Run("encrypted round-trip", func(t *testing.T) {
@@ -500,6 +527,21 @@ func TestMessage_PEM(t *testing.T) {
 		assert.Error(t, err)
 		assert.Contains(t, err.Error(), "could not decode nonce")
 	})
+
+	t.Run("message with non-mappable AAD", func(t *testing.T) {
+		p := msgWithBinaryAAD.ToPEM()
+		assert.Len(t, p.Headers, 4)
+	})
+
+	t.Run("unmarshal a PEM with a signature that can't be decoded", func(t *testing.T) {
+		bin, err := os.ReadFile("../testdata/signed_message_with_bad_sig.pem")
+		require.NoError(t, err)
+		assert.NotNil(t, bin)
+		msg := &Message{}
+		err = msg.UnmarshalPEM(bin)
+		assert.ErrorContains(t, err, "could not decode signature")
+	})
+
 }
 
 type withBytes struct{}
@@ -591,11 +633,29 @@ func TestAsBytes(t *testing.T) {
 }
 
 func mustMarshal(v any) []byte {
-	b, err := msgpack.Marshal(v)
-	if err != nil {
-		panic(err)
+
+	switch v := v.(type) {
+	case map[string]string:
+		sm := smap.LexicalFrom(v)
+		b, err := sm.MarshalBinary()
+		if err != nil {
+			panic(err)
+		}
+		return b
+	case []byte:
+		return v
+	case string:
+		return []byte(v)
+	case smap.LexicalStableMap[string, string]:
+		b, err := v.MarshalBinary()
+		if err != nil {
+			panic(err)
+		}
+		return b
+	default:
+		panic(fmt.Errorf("unknown type: %T", v))
 	}
-	return b
+
 }
 
 func mustUnmarshal(b []byte) map[string]string {

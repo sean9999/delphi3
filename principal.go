@@ -10,6 +10,8 @@ import (
 
 type props = map[string]string
 
+//var _ cipher.AEAD = (*Principal)(nil)
+
 type Principal struct {
 	Props   props          `json:"props"`
 	KeyPair delphi.KeyPair `json:"keypair"`

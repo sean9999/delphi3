@@ -61,13 +61,13 @@
 				
 				<option value="file2">oracle2/delphi/subkey.go (100.0%)</option>
 				
-				<option value="file3">oracle2/message/message.go (92.2%)</option>
+				<option value="file3">oracle2/message/message.go (92.7%)</option>
 				
-				<option value="file4">oracle2/peer.go (100.0%)</option>
+				<option value="file4">oracle2/peer.go (87.0%)</option>
 				
 				<option value="file5">oracle2/peerstore.go (100.0%)</option>
 				
-				<option value="file6">oracle2/principal.go (97.4%)</option>
+				<option value="file6">oracle2/principal.go (92.7%)</option>
 				
 				</select>
 			</div>
@@ -612,13 +612,19 @@ import (
         "crypto/sha256"
         "encoding"
         "encoding/binary"
+        "encoding/hex"
+        "encoding/pem"
         "errors"
         "fmt"
         "io"
+        "runtime"
 
+        smap "github.com/sean9999/go-stable-map"
         "github.com/vmihailenco/msgpack/v5"
         "golang.org/x/crypto/chacha20poly1305"
 )
+
+const NonceSize = chacha20poly1305.NonceSize
 
 type Message struct {
         PlainText    []byte `json:"plain,omitempty" msgpack:"plain,omitempty"`
@@ -630,10 +636,9 @@ type Message struct {
 }
 
 func NewMessage(randy io.Reader) *Message <span class="cov8" title="1">{
-
         msg := Message{}
         if randy != nil </span><span class="cov8" title="1">{
-                nonce := make([]byte, chacha20poly1305.NonceSize)
+                nonce := make([]byte, NonceSize)
                 _, _ = randy.Read(nonce)
                 msg.Nonce = nonce
         }</span>
@@ -653,7 +658,7 @@ func (msg *Message) Validate() error <span class="cov8" title="1">{
         <span class="cov8" title="1">if msg.IsEncrypted() &amp;&amp; msg.Nonce == nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("%w. encrypted data, but no nonce", ErrBadMessage)
         }</span>
-        <span class="cov8" title="1">if msg.Signature != nil &amp;&amp; msg.Nonce == nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if msg.Signature != nil &amp;&amp; msg.Nonce == nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("%w. signature, but no nonce", ErrBadMessage)
         }</span>
         <span class="cov8" title="1">return nil</span>
@@ -685,7 +690,7 @@ func (msg *Message) Digest() ([]byte, error) <span class="cov8" title="1">{
 
 func (msg *Message) Serialize() []byte <span class="cov8" title="1">{
         //        since we know what a message is made of, we know that msgpack.Marshal will always pass
-        //        TODO: test this assumption using fuzzing
+        //        There is a fuzzing test to test this assumption
         b, _ := msgpack.Marshal(msg)
         return b
 }</span>
@@ -728,7 +733,7 @@ func (msg *Message) Decrypt(recipient crypto.Decrypter) error <span class="cov8"
         }
 
         plainText, err := recipient.Decrypt(nil, msg.CipherText, opts)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">msg.PlainText = plainText
@@ -743,17 +748,29 @@ type SymmetricEncrypter interface {
 
 func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e SymmetricEncrypter) error <span class="cov8" title="1">{
 
-        sec, eph, err := e.GenerateSharedSecret(randy, recipient)
-        if err != nil </span><span class="cov0" title="0">{
+        if len(msg.Nonce) == 0 </span><span class="cov8" title="1">{
+                msg.Nonce = make([]byte, NonceSize)
+                randy.Read(msg.Nonce)
+        }</span>
+        <span class="cov8" title="1">if msg.PlainText == nil </span><span class="cov0" title="0">{
+                return errors.New("no plain text to encrypt")
+        }</span>
+
+        <span class="cov8" title="1">sec, eph, err := e.GenerateSharedSecret(randy, recipient)
+        if err != nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("could not encrypt. %w", err)
         }</span>
         <span class="cov8" title="1">cipherText, err := e.SymmetricEncrypt(sec, msg.PlainText, msg.Nonce, msg.AAD)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("could not encrypt. %w", err)
         }</span>
         <span class="cov8" title="1">msg.EphemeralKey = eph
         msg.CipherText = cipherText
         msg.PlainText = nil
+
+        //        run garbage collection because we don't want to leak the plain text
+        runtime.GC()
+
         return nil</span>
 }
 
@@ -763,7 +780,7 @@ func (msg *Message) Sign(signer crypto.Signer) error <span class="cov8" title="1
                 return err
         }</span>
         <span class="cov8" title="1">sig, err := signer.Sign(nil, dig, nil)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">msg.Signature = sig
@@ -776,7 +793,7 @@ type Verifier interface {
 
 func (msg *Message) Verify(pubKey crypto.PublicKey, v Verifier) bool <span class="cov8" title="1">{
         digest, err := msg.Digest()
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return false
         }</span>
         <span class="cov8" title="1">return v.Verify(pubKey, digest, msg.Signature)</span>
@@ -805,12 +822,156 @@ func (msg *Message) IsEncrypted() bool <span class="cov8" title="1">{
 func (msg *Message) IsPlain() bool <span class="cov8" title="1">{
         return msg.PlainText != nil
 }</span>
+
+func (msg *Message) Body() []byte <span class="cov8" title="1">{
+        msg.MustValidate()
+        if msg.IsEncrypted() </span><span class="cov8" title="1">{
+                return msg.CipherText
+        }</span>
+        <span class="cov8" title="1">return msg.PlainText</span>
+}
+
+func aadToHeaders(aad []byte) (headers map[string]string) <span class="cov8" title="1">{
+        if headers == nil </span><span class="cov8" title="1">{
+                headers = make(map[string]string)
+        }</span>
+        <span class="cov8" title="1">sm := smap.From(headers)
+        err := sm.UnmarshalBinary(aad)
+        if err == nil </span><span class="cov8" title="1">{
+                headers = sm.AsMap()
+        }</span>
+        <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
+                headers["aad"] = fmt.Sprintf("%x", aad)
+        }</span>
+        <span class="cov8" title="1">return headers</span>
+}
+
+func (msg *Message) ToPEM() pem.Block <span class="cov8" title="1">{
+        headers := aadToHeaders(msg.AAD)
+        headers["nonce"] = fmt.Sprintf("%x", msg.Nonce)
+        headers["eph"] = fmt.Sprintf("%x", msg.EphemeralKey)
+        headers["sig"] = fmt.Sprintf("%x", msg.Signature)
+        pemType := headers["pemType"]
+        if pemType == "" </span><span class="cov8" title="1">{
+                if msg.IsEncrypted() </span><span class="cov8" title="1">{
+                        headers["encrypted"] = "true"
+                        pemType = "ORACLE ENCRYPTED MESSAGE"
+                }</span>
+        }
+        <span class="cov8" title="1">delete(headers, "pemType")
+        block := pem.Block{
+                Type:    pemType,
+                Bytes:   msg.Body(),
+                Headers: headers,
+        }
+        return block</span>
+}
+
+func extractFields(ptr *map[string]string) (encrypted bool, nonce, sig, eph, aad []byte, err error) <span class="cov8" title="1">{
+        headers := *ptr
+
+        if headers["encrypted"] == "true" || headers["encrypted"] == "yes" || headers["encrypted"] == "1" </span><span class="cov8" title="1">{
+                encrypted = true
+        }</span>
+        <span class="cov8" title="1">delete(headers, "encrypted")
+
+        if headers["nonce"] != "" </span><span class="cov8" title="1">{
+                nonce, err = hex.DecodeString(headers["nonce"])
+                if err != nil </span><span class="cov8" title="1">{
+                        return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode nonce. %w", err)
+                }</span>
+        }
+        <span class="cov8" title="1">delete(headers, "nonce")
+
+        if headers["sig"] != "" </span><span class="cov8" title="1">{
+                sig, err = hex.DecodeString(headers["sig"])
+                if err != nil </span><span class="cov0" title="0">{
+                        return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode signature. %w", err)
+                }</span>
+        }
+        <span class="cov8" title="1">delete(headers, "sig")
+
+        if headers["eph"] != "" </span><span class="cov8" title="1">{
+                eph, err = hex.DecodeString(headers["eph"])
+                if err != nil </span><span class="cov0" title="0">{
+                        return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode ephemeral key. %w", err)
+                }</span>
+        }
+        <span class="cov8" title="1">delete(headers, "eph")
+
+        //        if there is exactly one remaining key, and it's called "aad", we're good
+        if len(headers) == 1 &amp;&amp; headers["aad"] != "" </span><span class="cov0" title="0">{
+                aad, err = hex.DecodeString(headers["aad"])
+                if err != nil </span><span class="cov0" title="0">{
+                        return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode aad. %w", err)
+                }</span>
+                <span class="cov0" title="0">delete(headers, "aad")
+                return encrypted, nonce, sig, eph, aad, err</span>
+        }
+
+        //        if there is more than one remaining key, none of them can be called "aad".
+        //        therefore, aad becomes a binary-encoded map of these headers
+        <span class="cov8" title="1">if _, exists := headers["aad"]; !exists </span><span class="cov8" title="1">{
+                aad, err = smap.LexicalFrom(headers).MarshalBinary()
+                return encrypted, nonce, sig, eph, aad, err
+        }</span>
+
+        //        otherwise, error condition.
+        <span class="cov0" title="0">err = fmt.Errorf("there was an aad header in addition to %v", headers)
+        return encrypted, nonce, sig, eph, aad, err</span>
+
+}
+
+func (msg *Message) reconstituteFromPEM(block *pem.Block) error <span class="cov8" title="1">{
+        headers := block.Headers
+        headers["pemType"] = block.Type
+        encrypted, nonce, sig, eph, aad, err := extractFields(&amp;headers)
+        if encrypted </span><span class="cov8" title="1">{
+                msg.CipherText = block.Bytes
+        }</span> else<span class="cov8" title="1"> {
+                msg.PlainText = block.Bytes
+        }</span>
+        <span class="cov8" title="1">msg.Nonce = nonce
+        msg.EphemeralKey = eph
+        msg.Signature = sig
+        msg.AAD = aad
+        return err</span>
+}
+
+func (msg *Message) MarshalPEM() ([]byte, error) <span class="cov8" title="1">{
+        err := msg.Validate()
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("could not marshal. validation failed. %w", err)
+        }</span>
+        <span class="cov8" title="1">block := msg.ToPEM()
+        buf := new(bytes.Buffer)
+        err = pem.Encode(buf, &amp;block)
+        if err != nil </span><span class="cov0" title="0">{
+                //        I don't see how this could happen, but it never hurts to be defensive.
+                return nil, fmt.Errorf("could not encode PEM block. %w", err)
+        }</span>
+        <span class="cov8" title="1">return buf.Bytes(), nil</span>
+}
+
+func (msg *Message) UnmarshalPEM(b []byte) error <span class="cov8" title="1">{
+        block, _ := pem.Decode(b)
+        if block == nil </span><span class="cov8" title="1">{
+                return errors.New("could not decode PEM block")
+        }</span>
+        <span class="cov8" title="1">err := msg.reconstituteFromPEM(block)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
 </pre>
 		
 		<pre class="file" id="file4" style="display: none">package oracle
 
 import (
         "encoding/json"
+        "encoding/pem"
+        "errors"
         "io"
         "oracle2/delphi"
 )
@@ -829,6 +990,47 @@ func (p *Peer) Save(w io.Writer) error <span class="cov8" title="1">{
         enc := json.NewEncoder(w)
         enc.SetIndent("", "\t")
         return enc.Encode(p)
+}</span>
+
+func (p *Peer) MarshalPEM() ([]byte, error) <span class="cov8" title="1">{
+        p.expound()
+        block := &amp;pem.Block{
+                Type:    "ORACLE PEER",
+                Headers: p.Props,
+                Bytes:   p.PublicKey.Bytes(),
+        }
+        bin := pem.EncodeToMemory(block)
+        return bin, nil
+}</span>
+
+func (p *Peer) UnmarshalPEM(data []byte) error <span class="cov8" title="1">{
+        block, _ := pem.Decode(data)
+        if block == nil </span><span class="cov0" title="0">{
+                return errors.New("PEM decode failed")
+        }</span>
+        <span class="cov8" title="1">if block.Type != "ORACLE PEER" </span><span class="cov0" title="0">{
+                return errors.New("wrong PEM type: " + block.Type)
+        }</span>
+        <span class="cov8" title="1">_, err := p.PublicKey.Write(block.Bytes)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">p.Props = block.Headers
+        p.condense()
+        return nil</span>
+}
+
+// expound adds derived values to Props.
+// Good for situations where you want maximum context.
+func (p *Peer) expound() <span class="cov8" title="1">{
+        nick := p.NickName()
+        p.Props["nick"] = nick
+}</span>
+
+// condense removes derived values from Props.
+// Good for brevity and avoiding confusion about which values are derived and which are not.
+func (p *Peer) condense() <span class="cov8" title="1">{
+        delete(p.Props, "nick")
 }</span>
 </pre>
 		
@@ -870,6 +1072,8 @@ func (psPtr *peerStore) UnmarshalJSON(b []byte) error <span class="cov8" title="
 
 import (
         "encoding/json"
+        "encoding/pem"
+        "errors"
         "io"
         "oracle2/delphi"
 )
@@ -882,32 +1086,41 @@ type Principal struct {
         Peers   peerStore      `json:"peers"`
 }
 
-//func (pr *Principal) MarshalJSON() ([]byte, error) {
-//        pr.Props["nick"] = pr.NickName()
-//        return json.Marshal(pr)
-//}
-//
-//func (pr *Principal) UnmarshalJSON(b []byte) error {
-//        err := json.Unmarshal(b, pr)
-//        if err != nil {
-//                return err
-//        }
-//        delete(pr.Props, "nick")
-//        return nil
-//}
+func (pr *Principal) MarshalPEM() ([]byte, error) <span class="cov8" title="1">{
+        pr.expound()
+        block := &amp;pem.Block{
+                Type:    "ORACLE PRIVATE KEY",
+                Headers: pr.Props,
+                Bytes:   pr.KeyPair.Bytes(),
+        }
+        bin := pem.EncodeToMemory(block)
+        return bin, nil
+}</span>
 
-func (pr *Principal) Save(w io.Writer) error <span class="cov8" title="1">{
+func (pr *Principal) UnmarshalPEM(data []byte) error <span class="cov8" title="1">{
+        block, _ := pem.Decode(data)
+        if block == nil </span><span class="cov0" title="0">{
+                return errors.New("PEM decode failed")
+        }</span>
+        <span class="cov8" title="1">if block.Type != "ORACLE PRIVATE KEY" </span><span class="cov0" title="0">{
+                return errors.New("wrong PEM type: " + block.Type)
+        }</span>
+        <span class="cov8" title="1">_, err := pr.KeyPair.Write(block.Bytes)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">pr.Props = block.Headers
+        pr.Peers = make(peerStore)
+        pr.condense()
+        return nil</span>
+}
+
+func (pr *Principal) SaveJSON(w io.Writer) error <span class="cov8" title="1">{
         pr.MustBeValid()
         pr.expound()
         enc := json.NewEncoder(w)
         enc.SetIndent("", "\t")
         return enc.Encode(pr)
-        //j, err := json.Marshal(pr)
-        //if err != nil {
-        //        return err
-        //}
-        //_, err = w.Write(j)
-        //return err
 }</span>
 
 func (pr *Principal) initialize() <span class="cov8" title="1">{
@@ -930,7 +1143,7 @@ func (pr *Principal) condense() <span class="cov8" title="1">{
         delete(pr.Props, "nick")
 }</span>
 
-func LoadPrincipal(r io.Reader) (*Principal, error) <span class="cov8" title="1">{
+func LoadJSON(r io.Reader) (*Principal, error) <span class="cov8" title="1">{
         p := new(Principal)
         p.initialize()
         dec := json.NewDecoder(r)
