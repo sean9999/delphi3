@@ -85,7 +85,7 @@ func (m *mockEncrypter) GenerateSharedSecret(_ io.Reader, _ crypto.PublicKey) ([
 	return []byte("mock_secret"), []byte("mock_ephemeral_key"), nil
 }
 
-func (m *mockEncrypter) SymmetricEncrypt(_ []byte, plainText []byte, _ []byte, _ []byte) ([]byte, error) {
+func (m *mockEncrypter) Seal(_ []byte, plainText []byte, _ []byte, _ []byte) ([]byte, error) {
 	if m.encFail {
 		return nil, errors.New("symmetric encryption failed")
 	}
@@ -276,10 +276,12 @@ func TestMessage_EncryptDecrypt(t *testing.T) {
 	encrypter := &mockEncrypter{}
 	decrypter := &mockDecrypter{}
 	randy := mockRand(1)
-	recipientPubKey := []byte("recipient_pub_key")
+
+	recipientPubKey, err := delphi.KeyFromBytes([]byte("asdfasdf"))
+	assert.NoError(t, err)
 
 	t.Run("successful encrypt", func(t *testing.T) {
-		err := msg.Encrypt(randy, recipientPubKey, encrypter)
+		err := msg.Encrypt(randy, delphi.PublicKey{}, encrypter)
 		require.NoError(t, err)
 
 		assert.Nil(t, msg.PlainText)

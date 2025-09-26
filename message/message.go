@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	oracle "oracle2"
+	"oracle2/delphi"
 	"runtime"
 
 	smap "github.com/sean9999/go-stable-map"
@@ -119,15 +121,8 @@ func asBytes(thing any) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-func (msg *Message) Decrypt(recipient crypto.Decrypter) error {
-
-	opts := map[string][]byte{
-		"EphemeralKey": msg.EphemeralKey,
-		"Nonce":        msg.Nonce,
-		"AAD":          msg.AAD,
-	}
-
-	plainText, err := recipient.Decrypt(nil, msg.CipherText, opts)
+func (msg *Message) Decrypt(recipient *oracle.Principal) error {
+	plainText, err := recipient.KeyPair.Decrypt(msg.CipherText, msg.EphemeralKey, msg.Nonce, msg.AAD)
 	if err != nil {
 		return err
 	}
@@ -137,11 +132,16 @@ func (msg *Message) Decrypt(recipient crypto.Decrypter) error {
 }
 
 type SymmetricEncrypter interface {
-	SymmetricEncrypt([]byte, []byte, []byte, []byte) ([]byte, error)
+	Seal([]byte, []byte, []byte, []byte) ([]byte, error)
 	GenerateSharedSecret(io.Reader, crypto.PublicKey) ([]byte, []byte, error)
 }
 
-func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e SymmetricEncrypter) error {
+type secretSealer interface {
+	Seal([]byte, []byte, []byte, []byte) ([]byte, error)
+	GenerateSharedSecret(io.Reader, crypto.PublicKey) ([]byte, []byte, error)
+}
+
+func (msg *Message) Encrypt(randy io.Reader, recipient delphi.PublicKey, e secretSealer) error {
 
 	if len(msg.Nonce) == 0 {
 		msg.Nonce = make([]byte, NonceSize)
@@ -155,7 +155,7 @@ func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e Symme
 	if err != nil {
 		return fmt.Errorf("could not encrypt. %w", err)
 	}
-	cipherText, err := e.SymmetricEncrypt(sec, msg.PlainText, msg.Nonce, msg.AAD)
+	cipherText, err := e.Seal(sec, msg.PlainText, msg.Nonce, msg.AAD)
 	if err != nil {
 		return fmt.Errorf("could not encrypt. %w", err)
 	}

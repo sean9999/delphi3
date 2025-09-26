@@ -10,8 +10,6 @@ import (
 
 type props = map[string]string
 
-//var _ cipher.AEAD = (*Principal)(nil)
-
 type Principal struct {
 	Props   props          `json:"props"`
 	KeyPair delphi.KeyPair `json:"keypair"`
@@ -60,7 +58,7 @@ func (pr *Principal) initialize() {
 	pr.Peers = make(peerStore)
 }
 
-// expound adds derived values to Props.
+// expound() adds derived values to Props.
 // Good for situations where you want maximum context.
 func (pr *Principal) expound() {
 	pr.MustBeValid()
@@ -68,7 +66,7 @@ func (pr *Principal) expound() {
 	pr.Props["nick"] = nick
 }
 
-// condense removes derived values from Props.
+// condense() removes derived values from Props.
 // Good for brevity and avoiding confusion about which values are derived and which are not.
 func (pr *Principal) condense() {
 	pr.MustBeValid()

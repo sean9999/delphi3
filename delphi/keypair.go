@@ -131,17 +131,12 @@ func (kp KeyPair) String() string {
 	return hex.EncodeToString(kp.Bytes())
 }
 
-// KeyPair implements crypto.Signer
-var _ crypto.Signer = KeyPair{}
-
 // Sign signs a digest. This satisfies crypto.Signer.
 func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) {
 	privKey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
 	sig := ed25519.Sign(privKey, digest)
 	return sig, nil
 }
-
-var _ crypto.Decrypter = KeyPair{}
 
 func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byte) bool {
 	pubBytes, err := asBytes(pubKey)
@@ -177,27 +172,20 @@ func (kp KeyPair) extractSharedSecret(ephemeralPubKey []byte) ([]byte, error) {
 	return sharedSecret, nil
 }
 
-func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) {
-	opts, ok := cryptoOpts.(map[string][]byte)
-	if !ok {
-		return nil, fmt.Errorf("invalid options")
+func (kp KeyPair) Decrypt(msg, eph, nonce, aad []byte) (plaintext []byte, err error) {
+	sharedSec, err := kp.extractSharedSecret(eph)
+	if err != nil {
+		return nil, fmt.Errorf("could not decrypt. %w", err)
 	}
-	//sharedSec, err := extractSharedSecret(
-	//	opts["EphemeralKey"],
-	//	kp.PrivateKey().Encryption().Bytes(),
-	//	kp.PublicKey().Encryption().Bytes())
-
-	sharedSec, err := kp.extractSharedSecret(opts["EphemeralKey"])
-
 	cipher, err := chacha20poly1305.New(sharedSec)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("could not decrypt. %w", err)
 	}
-	plaintext, err = cipher.Open(nil, opts["Nonce"], msg, opts["AAD"])
-	return plaintext, err
+	plaintext, err = cipher.Open(nil, nonce, msg, aad)
+	return plaintext, fmt.Errorf("could not decrypt. %w", err)
 }
 
-func (kp KeyPair) SymmetricEncrypt(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) {
+func (kp KeyPair) Seal(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) {
 	sealer, err := chacha20poly1305.New(sec)
 	if err != nil {
 		return nil, err
@@ -224,12 +212,7 @@ func asBytes(thing any) ([]byte, error) {
 	return marshaler.MarshalBinary()
 }
 
-func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) {
-
-	pubKey, ok := recipient.(PublicKey)
-	if !ok {
-		return nil, nil, fmt.Errorf("unexpected recipient key")
-	}
+func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, pubKey PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) {
 
 	counterPartyPubKey := pubKey.Encryption().Bytes()
 

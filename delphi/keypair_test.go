@@ -231,7 +231,7 @@ func TestKeyPair_Decrypt(t *testing.T) {
 		sharedSecret := make([]byte, 32)
 		copy(sharedSecret, "shared_secret_for_testing_12345")
 
-		ciphertext, err := kp.SymmetricEncrypt(sharedSecret, plaintext, nonce, aad)
+		ciphertext, err := kp.Seal(sharedSecret, plaintext, nonce, aad)
 		require.NoError(t, err)
 
 		opts := map[string][]byte{
@@ -269,7 +269,7 @@ func TestKeyPair_SymmetricEncrypt(t *testing.T) {
 	copy(key, "test_encryption_key_32_bytes_lg")
 	copy(nonce, "test_nonce12")
 
-	ciphertext, err := kp.SymmetricEncrypt(key, plaintext, nonce, aad)
+	ciphertext, err := kp.Seal(key, plaintext, nonce, aad)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, ciphertext)
 	assert.NotEqual(t, plaintext, ciphertext)
