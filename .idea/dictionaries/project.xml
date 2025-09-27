@@ -2,6 +2,8 @@
   <dictionary name="project">
     <words>
       <w>ciph</w>
+      <w>coverprofile</w>
+      <w>goproxy</w>
       <w>hdrs</w>
       <w>priv</w>
     </words>

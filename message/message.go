@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	oracle "oracle2"
 	"oracle2/delphi"
 	"runtime"
 
@@ -121,8 +120,12 @@ func asBytes(thing any) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-func (msg *Message) Decrypt(recipient *oracle.Principal) error {
-	plainText, err := recipient.KeyPair.Decrypt(msg.CipherText, msg.EphemeralKey, msg.Nonce, msg.AAD)
+type Decrypter interface {
+	Decrypt([]byte, []byte, []byte, []byte) ([]byte, error)
+}
+
+func (msg *Message) Decrypt(recipient Decrypter) error {
+	plainText, err := recipient.Decrypt(msg.CipherText, msg.EphemeralKey, msg.Nonce, msg.AAD)
 	if err != nil {
 		return err
 	}
@@ -138,7 +141,7 @@ type SymmetricEncrypter interface {
 
 type secretSealer interface {
 	Seal([]byte, []byte, []byte, []byte) ([]byte, error)
-	GenerateSharedSecret(io.Reader, crypto.PublicKey) ([]byte, []byte, error)
+	GenerateSharedSecret(io.Reader, delphi.PublicKey) ([]byte, []byte, error)
 }
 
 func (msg *Message) Encrypt(randy io.Reader, recipient delphi.PublicKey, e secretSealer) error {

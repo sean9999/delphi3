@@ -182,7 +182,10 @@ func (kp KeyPair) Decrypt(msg, eph, nonce, aad []byte) (plaintext []byte, err er
 		return nil, fmt.Errorf("could not decrypt. %w", err)
 	}
 	plaintext, err = cipher.Open(nil, nonce, msg, aad)
-	return plaintext, fmt.Errorf("could not decrypt. %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("could not decrypt. %w", err)
+	}
+	return plaintext, nil
 }
 
 func (kp KeyPair) Seal(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) {

@@ -234,27 +234,13 @@ func TestKeyPair_Decrypt(t *testing.T) {
 		ciphertext, err := kp.Seal(sharedSecret, plaintext, nonce, aad)
 		require.NoError(t, err)
 
-		opts := map[string][]byte{
-			"EphemeralKey": ephemeralKey,
-			"Nonce":        nonce,
-			"AAD":          aad,
-		}
-
 		// Note: This test might fail due to the complexity of the actual decryption
 		// but it tests the method signature and error handling
-		_, err = kp.Decrypt(nil, ciphertext, opts)
+		_, err = kp.Decrypt(ciphertext, ephemeralKey, nonce, aad)
 		// We expect an error here since we're using test data, but the method should not panic
 		assert.Error(t, err)
 	})
 
-	t.Run("invalid options type", func(t *testing.T) {
-		ciphertext := []byte("dummy")
-		invalidOpts := "not a map"
-
-		_, err := kp.Decrypt(nil, ciphertext, invalidOpts)
-		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "invalid options")
-	})
 }
 
 func TestKeyPair_SymmetricEncrypt(t *testing.T) {
@@ -294,11 +280,11 @@ func TestKeyPair_GenerateSharedSecret(t *testing.T) {
 	})
 
 	t.Run("invalid recipient type", func(t *testing.T) {
-		invalidRecipient := "not a public key"
+		invalidRecipient := PublicKey{}
 
 		_, _, err := alice.GenerateSharedSecret(randy, invalidRecipient)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "unexpected recipient key")
+		assert.Contains(t, err.Error(), "bad X25519")
 	})
 }
 
@@ -358,14 +344,6 @@ func TestKeyPair_CryptoInterfaces(t *testing.T) {
 		assert.Equal(t, kp.PublicKey(), pubKey)
 	})
 
-	t.Run("implements crypto.Decrypter", func(t *testing.T) {
-		var decrypter crypto.Decrypter = kp
-		assert.NotNil(t, decrypter)
-
-		// Test that we can call methods from the interface
-		pubKey := decrypter.Public()
-		assert.Equal(t, kp.PublicKey(), pubKey)
-	})
 }
 
 func TestKeyPair_ErrorHandling(t *testing.T) {

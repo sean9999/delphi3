@@ -17,7 +17,6 @@ import (
 	smap "github.com/sean9999/go-stable-map"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vmihailenco/msgpack/v5"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
@@ -65,7 +64,7 @@ type mockDecrypter struct {
 
 func (m *mockDecrypter) Public() crypto.PublicKey { return nil }
 
-func (m *mockDecrypter) Decrypt(_ io.Reader, msg []byte, _ crypto.DecrypterOpts) (plaintext []byte, err error) {
+func (m *mockDecrypter) Decrypt(msg, _, _, _ []byte) (plaintext []byte, err error) {
 	if m.shouldFail {
 		return nil, errors.New("decryption failed")
 	}
@@ -78,7 +77,7 @@ type mockEncrypter struct {
 	encFail    bool
 }
 
-func (m *mockEncrypter) GenerateSharedSecret(_ io.Reader, _ crypto.PublicKey) ([]byte, []byte, error) {
+func (m *mockEncrypter) GenerateSharedSecret(_ io.Reader, _ delphi.PublicKey) ([]byte, []byte, error) {
 	if m.secretFail {
 		return nil, nil, errors.New("shared secret failed")
 	}
@@ -277,7 +276,10 @@ func TestMessage_EncryptDecrypt(t *testing.T) {
 	decrypter := &mockDecrypter{}
 	randy := mockRand(1)
 
-	recipientPubKey, err := delphi.KeyFromBytes([]byte("asdfasdf"))
+	recipientPubKey := new(delphi.PublicKey)
+
+	bug := make([]byte, 64)
+	_, err := recipientPubKey.Write(bug)
 	assert.NoError(t, err)
 
 	t.Run("successful encrypt", func(t *testing.T) {
@@ -301,14 +303,14 @@ func TestMessage_EncryptDecrypt(t *testing.T) {
 	t.Run("encrypt fails on secret generation", func(t *testing.T) {
 		msg.PlainText = []byte("data")
 		failingEncrypter := &mockEncrypter{secretFail: true}
-		err := msg.Encrypt(randy, recipientPubKey, failingEncrypter)
+		err := msg.Encrypt(randy, *recipientPubKey, failingEncrypter)
 		assert.Error(t, err)
 	})
 
 	t.Run("encrypt fails on symmetric encryption", func(t *testing.T) {
 		msg.PlainText = []byte("data")
 		failingEncrypter := &mockEncrypter{encFail: true}
-		err := msg.Encrypt(randy, recipientPubKey, failingEncrypter)
+		err := msg.Encrypt(randy, *recipientPubKey, failingEncrypter)
 		assert.Error(t, err)
 	})
 
@@ -660,14 +662,14 @@ func mustMarshal(v any) []byte {
 
 }
 
-func mustUnmarshal(b []byte) map[string]string {
-	m := make(map[string]string)
-	err := msgpack.Unmarshal(b, &m)
-	if err != nil {
-		panic(err)
-	}
-	return m
-}
+//func mustUnmarshal(b []byte) map[string]string {
+//	m := make(map[string]string)
+//	err := msgpack.Unmarshal(b, &m)
+//	if err != nil {
+//		panic(err)
+//	}
+//	return m
+//}
 
 type deterministicReader byte
 
