@@ -55,13 +55,13 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">oracle2/delphi/key.go (60.5%)</option>
+				<option value="file0">oracle2/delphi/key.go (96.3%)</option>
 				
-				<option value="file1">oracle2/delphi/keypair.go (79.3%)</option>
+				<option value="file1">oracle2/delphi/keypair.go (85.3%)</option>
 				
 				<option value="file2">oracle2/delphi/subkey.go (100.0%)</option>
 				
-				<option value="file3">oracle2/message/message.go (92.7%)</option>
+				<option value="file3">oracle2/message/message.go (92.9%)</option>
 				
 				<option value="file4">oracle2/peer.go (87.0%)</option>
 				
@@ -113,6 +113,10 @@ func (k Key) Bytes() []byte <span class="cov8" title="1">{
         return append(k[0][:], k[1][:]...)
 }</span>
 
+func (k PrivateKey) Bytes() []byte <span class="cov8" title="1">{
+        return Key(k).Bytes()
+}</span>
+
 func (k PrivateKey) Encryption() SubKey <span class="cov8" title="1">{
         return SubKey(k[0][:])
 }</span>
@@ -129,18 +133,18 @@ func (k PublicKey) Bytes() []byte <span class="cov8" title="1">{
         return Key(k).Bytes()
 }</span>
 
-func (k Key) toInt64() int64 <span class="cov0" title="0">{
+func (k Key) toInt64() int64 <span class="cov8" title="1">{
         var num int64
         buf := bytes.NewReader(k.Bytes())
         err := binary.Read(buf, binary.BigEndian, &amp;num)
         if err != nil </span>{<span class="cov0" title="0">
                 // Handle the error appropriately
         }</span>
-        <span class="cov0" title="0">return num</span>
+        <span class="cov8" title="1">return num</span>
 }
 
 // A Nickname is a very memorable string for humans only. It has weak uniqueness that is good enough for some uses.
-func (k PublicKey) Nickname() string <span class="cov0" title="0">{
+func (k PublicKey) Nickname() string <span class="cov8" title="1">{
         seed := Key(k).toInt64()
         nameGenerator := namegenerator.NewNameGenerator(seed)
         name := nameGenerator.Generate()
@@ -148,7 +152,7 @@ func (k PublicKey) Nickname() string <span class="cov0" title="0">{
         if name == "divine-cloud" </span><span class="cov0" title="0">{
                 panic("divine-cloud")</span>
         }
-        <span class="cov0" title="0">return name</span>
+        <span class="cov8" title="1">return name</span>
 }
 
 func (k PrivateKey) Signing() SubKey <span class="cov8" title="1">{
@@ -168,15 +172,15 @@ func (k *Key) Write(p []byte) (int, error) <span class="cov8" title="1">{
         return subKeySize * 2, nil</span>
 }
 
-func (k *PublicKey) Write(p []byte) (int, error) <span class="cov0" title="0">{
+func (k *PublicKey) Write(p []byte) (int, error) <span class="cov8" title="1">{
         //if len(p) == 0 {
         //        return 0, io.EOF
         //}
         sizeShouldBe := 2 * subKeySize
-        if len(p) &lt; sizeShouldBe </span><span class="cov0" title="0">{
+        if len(p) &lt; sizeShouldBe </span><span class="cov8" title="1">{
                 return 0, fmt.Errorf("size should be %d, but we got %d", sizeShouldBe, len(p))
         }</span>
-        <span class="cov0" title="0">copy(k[0][:], p[:subKeySize])
+        <span class="cov8" title="1">copy(k[0][:], p[:subKeySize])
         copy(k[1][:], p[subKeySize:subKeySize*2])
         return subKeySize * 2, nil</span>
 }
@@ -203,7 +207,7 @@ func (k Key) String() string <span class="cov8" title="1">{
         return fmt.Sprintf("%x%x", k[0][:], k[1][:])
 }</span>
 
-func (k PublicKey) String() string <span class="cov0" title="0">{
+func (k PublicKey) String() string <span class="cov8" title="1">{
         return fmt.Sprintf("%x%x", k[0][:], k[1][:])
 }</span>
 
@@ -239,23 +243,23 @@ func NewKey(randy io.Reader) Key <span class="cov8" title="1">{
         <span class="cov8" title="1">return k</span>
 }
 
-func (k PublicKey) MarshalJSON() ([]byte, error) <span class="cov0" title="0">{
+func (k PublicKey) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
         str := hex.EncodeToString(k.Bytes())
         return json.Marshal(str)
 }</span>
 
-func (k *PublicKey) UnmarshalJSON(data []byte) error <span class="cov0" title="0">{
+func (k *PublicKey) UnmarshalJSON(data []byte) error <span class="cov8" title="1">{
         var hexString string
         err := json.Unmarshal(data, &amp;hexString)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
-        <span class="cov0" title="0">bin, err := hex.DecodeString(hexString)
+        <span class="cov8" title="1">bin, err := hex.DecodeString(hexString)
         if err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
 
-        <span class="cov0" title="0">_, err = k.Write(bin)
+        <span class="cov8" title="1">_, err = k.Write(bin)
         return err</span>
 }
 
@@ -267,11 +271,11 @@ func (k Key) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
 func (k *Key) UnmarshalJSON(data []byte) error <span class="cov8" title="1">{
         var hexString string
         err := json.Unmarshal(data, &amp;hexString)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">bin, err := hex.DecodeString(hexString)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
 
@@ -300,22 +304,22 @@ import (
 
 type KeyPair [2]Key
 
-func (kp KeyPair) MarshalJSON() ([]byte, error) <span class="cov0" title="0">{
+func (kp KeyPair) MarshalJSON() ([]byte, error) <span class="cov8" title="1">{
         str := kp.String()
         return json.Marshal(str)
 }</span>
 
-func (kp *KeyPair) UnmarshalJSON(data []byte) error <span class="cov0" title="0">{
+func (kp *KeyPair) UnmarshalJSON(data []byte) error <span class="cov8" title="1">{
         var hexString string
         err := json.Unmarshal(data, &amp;hexString)
         if err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
-        <span class="cov0" title="0">bin, err := hex.DecodeString(hexString)
+        <span class="cov8" title="1">bin, err := hex.DecodeString(hexString)
         if err != nil </span><span class="cov0" title="0">{
                 return err
         }</span>
-        <span class="cov0" title="0">_, err = kp.Write(bin)
+        <span class="cov8" title="1">_, err = kp.Write(bin)
         return err</span>
 }
 
@@ -413,17 +417,12 @@ func (kp KeyPair) String() string <span class="cov8" title="1">{
         return hex.EncodeToString(kp.Bytes())
 }</span>
 
-// KeyPair implements crypto.Signer
-var _ crypto.Signer = KeyPair{}
-
 // Sign signs a digest. This satisfies crypto.Signer.
 func (kp KeyPair) Sign(_ io.Reader, digest []byte, _ crypto.SignerOpts) ([]byte, error) <span class="cov8" title="1">{
         privKey := ed25519.PrivateKey(kp.PrivateSigningKey().Bytes())
         sig := ed25519.Sign(privKey, digest)
         return sig, nil
 }</span>
-
-var _ crypto.Decrypter = KeyPair{}
 
 func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byte) bool <span class="cov8" title="1">{
         pubBytes, err := asBytes(pubKey)
@@ -433,7 +432,9 @@ func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byt
         <span class="cov8" title="1">return ed25519.Verify(pubBytes, digest, signature)</span>
 }
 
-func (kp KeyPair) Public() crypto.PublicKey <span class="cov8" title="1">{
+var _ crypto.Signer = KeyPair{}
+
+func (kp KeyPair) Public() crypto.PublicKey <span class="cov0" title="0">{
         return kp.PublicKey()
 }</span>
 
@@ -459,27 +460,23 @@ func (kp KeyPair) extractSharedSecret(ephemeralPubKey []byte) ([]byte, error) <s
         <span class="cov8" title="1">return sharedSecret, nil</span>
 }
 
-func (kp KeyPair) Decrypt(_ io.Reader, msg []byte, cryptoOpts crypto.DecrypterOpts) (plaintext []byte, err error) <span class="cov8" title="1">{
-        opts, ok := cryptoOpts.(map[string][]byte)
-        if !ok </span><span class="cov8" title="1">{
-                return nil, fmt.Errorf("invalid options")
-        }</span>
-        //sharedSec, err := extractSharedSecret(
-        //        opts["EphemeralKey"],
-        //        kp.PrivateKey().Encryption().Bytes(),
-        //        kp.PublicKey().Encryption().Bytes())
-
-        <span class="cov8" title="1">sharedSec, err := kp.extractSharedSecret(opts["EphemeralKey"])
-
-        cipher, err := chacha20poly1305.New(sharedSec)
+func (kp KeyPair) Decrypt(msg, eph, nonce, aad []byte) (plaintext []byte, err error) <span class="cov8" title="1">{
+        sharedSec, err := kp.extractSharedSecret(eph)
         if err != nil </span><span class="cov0" title="0">{
-                return nil, err
+                return nil, fmt.Errorf("could not decrypt. %w", err)
         }</span>
-        <span class="cov8" title="1">plaintext, err = cipher.Open(nil, opts["Nonce"], msg, opts["AAD"])
-        return plaintext, err</span>
+        <span class="cov8" title="1">cipher, err := chacha20poly1305.New(sharedSec)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("could not decrypt. %w", err)
+        }</span>
+        <span class="cov8" title="1">plaintext, err = cipher.Open(nil, nonce, msg, aad)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("could not decrypt. %w", err)
+        }</span>
+        <span class="cov0" title="0">return plaintext, nil</span>
 }
 
-func (kp KeyPair) SymmetricEncrypt(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) <span class="cov8" title="1">{
+func (kp KeyPair) Seal(sec []byte, plainText []byte, nonce []byte, aad []byte) ([]byte, error) <span class="cov8" title="1">{
         sealer, err := chacha20poly1305.New(sec)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
@@ -506,14 +503,9 @@ func asBytes(thing any) ([]byte, error) <span class="cov8" title="1">{
         <span class="cov8" title="1">return marshaler.MarshalBinary()</span>
 }
 
-func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) <span class="cov8" title="1">{
+func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, pubKey PublicKey) (sharedSecret []byte, ephemeralPubKey []byte, err error) <span class="cov8" title="1">{
 
-        pubKey, ok := recipient.(PublicKey)
-        if !ok </span><span class="cov8" title="1">{
-                return nil, nil, fmt.Errorf("unexpected recipient key")
-        }</span>
-
-        <span class="cov8" title="1">counterPartyPubKey := pubKey.Encryption().Bytes()
+        counterPartyPubKey := pubKey.Encryption().Bytes()
 
         //        generate an ephemeral private key
         ephemeralPrivKey := make([]byte, curve25519.ScalarSize)
@@ -529,7 +521,7 @@ func (kp KeyPair) GenerateSharedSecret(randomness io.Reader, recipient crypto.Pu
 
         //        derive a key from the counterparty's public key and ephemeral private key
         <span class="cov8" title="1">secretScalar, err := curve25519.X25519(ephemeralPrivKey, counterPartyPubKey)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return nil, nil, err
         }</span>
 
@@ -611,12 +603,14 @@ import (
         "crypto"
         "crypto/sha256"
         "encoding"
+        "encoding/base64"
         "encoding/binary"
         "encoding/hex"
         "encoding/pem"
         "errors"
         "fmt"
         "io"
+        "oracle2/delphi"
         "runtime"
 
         smap "github.com/sean9999/go-stable-map"
@@ -724,15 +718,12 @@ func asBytes(thing any) ([]byte, error) <span class="cov8" title="1">{
         return buf.Bytes(), err</span>
 }
 
-func (msg *Message) Decrypt(recipient crypto.Decrypter) error <span class="cov8" title="1">{
+type Decrypter interface {
+        Decrypt([]byte, []byte, []byte, []byte) ([]byte, error)
+}
 
-        opts := map[string][]byte{
-                "EphemeralKey": msg.EphemeralKey,
-                "Nonce":        msg.Nonce,
-                "AAD":          msg.AAD,
-        }
-
-        plainText, err := recipient.Decrypt(nil, msg.CipherText, opts)
+func (msg *Message) Decrypt(recipient Decrypter) error <span class="cov8" title="1">{
+        plainText, err := recipient.Decrypt(msg.CipherText, msg.EphemeralKey, msg.Nonce, msg.AAD)
         if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
@@ -742,17 +733,22 @@ func (msg *Message) Decrypt(recipient crypto.Decrypter) error <span class="cov8"
 }
 
 type SymmetricEncrypter interface {
-        SymmetricEncrypt([]byte, []byte, []byte, []byte) ([]byte, error)
+        Seal([]byte, []byte, []byte, []byte) ([]byte, error)
         GenerateSharedSecret(io.Reader, crypto.PublicKey) ([]byte, []byte, error)
 }
 
-func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e SymmetricEncrypter) error <span class="cov8" title="1">{
+type secretSealer interface {
+        Seal([]byte, []byte, []byte, []byte) ([]byte, error)
+        GenerateSharedSecret(io.Reader, delphi.PublicKey) ([]byte, []byte, error)
+}
+
+func (msg *Message) Encrypt(randy io.Reader, recipient delphi.PublicKey, e secretSealer) error <span class="cov8" title="1">{
 
         if len(msg.Nonce) == 0 </span><span class="cov8" title="1">{
                 msg.Nonce = make([]byte, NonceSize)
                 randy.Read(msg.Nonce)
         }</span>
-        <span class="cov8" title="1">if msg.PlainText == nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if msg.PlainText == nil </span><span class="cov8" title="1">{
                 return errors.New("no plain text to encrypt")
         }</span>
 
@@ -760,7 +756,7 @@ func (msg *Message) Encrypt(randy io.Reader, recipient crypto.PublicKey, e Symme
         if err != nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("could not encrypt. %w", err)
         }</span>
-        <span class="cov8" title="1">cipherText, err := e.SymmetricEncrypt(sec, msg.PlainText, msg.Nonce, msg.AAD)
+        <span class="cov8" title="1">cipherText, err := e.Seal(sec, msg.PlainText, msg.Nonce, msg.AAD)
         if err != nil </span><span class="cov8" title="1">{
                 return fmt.Errorf("could not encrypt. %w", err)
         }</span>
@@ -832,30 +828,37 @@ func (msg *Message) Body() []byte <span class="cov8" title="1">{
 }
 
 func aadToHeaders(aad []byte) (headers map[string]string) <span class="cov8" title="1">{
-        if headers == nil </span><span class="cov8" title="1">{
-                headers = make(map[string]string)
-        }</span>
-        <span class="cov8" title="1">sm := smap.From(headers)
+        headers = make(map[string]string)
+        sm := smap.From(headers)
         err := sm.UnmarshalBinary(aad)
         if err == nil </span><span class="cov8" title="1">{
                 headers = sm.AsMap()
         }</span>
         <span class="cov8" title="1">if err != nil </span><span class="cov8" title="1">{
-                headers["aad"] = fmt.Sprintf("%x", aad)
+                //        if this is plain old binary data, encode it as base64
+                headers["aad"] = base64.StdEncoding.EncodeToString(aad)
         }</span>
         <span class="cov8" title="1">return headers</span>
 }
 
 func (msg *Message) ToPEM() pem.Block <span class="cov8" title="1">{
         headers := aadToHeaders(msg.AAD)
-        headers["nonce"] = fmt.Sprintf("%x", msg.Nonce)
-        headers["eph"] = fmt.Sprintf("%x", msg.EphemeralKey)
-        headers["sig"] = fmt.Sprintf("%x", msg.Signature)
-        pemType := headers["pemType"]
+        if msg.Nonce != nil </span><span class="cov8" title="1">{
+                headers["nonce"] = fmt.Sprintf("%x", msg.Nonce)
+        }</span>
+        <span class="cov8" title="1">if msg.EphemeralKey != nil </span><span class="cov8" title="1">{
+                headers["eph"] = fmt.Sprintf("%x", msg.EphemeralKey)
+        }</span>
+        <span class="cov8" title="1">if msg.Signature != nil </span><span class="cov8" title="1">{
+                headers["sig"] = fmt.Sprintf("%x", msg.Signature)
+        }</span>
+        <span class="cov8" title="1">pemType := headers["pemType"]
         if pemType == "" </span><span class="cov8" title="1">{
                 if msg.IsEncrypted() </span><span class="cov8" title="1">{
                         headers["encrypted"] = "true"
                         pemType = "ORACLE ENCRYPTED MESSAGE"
+                }</span> else<span class="cov8" title="1"> {
+                        pemType = "ORACLE MESSAGE"
                 }</span>
         }
         <span class="cov8" title="1">delete(headers, "pemType")
@@ -885,7 +888,7 @@ func extractFields(ptr *map[string]string) (encrypted bool, nonce, sig, eph, aad
 
         if headers["sig"] != "" </span><span class="cov8" title="1">{
                 sig, err = hex.DecodeString(headers["sig"])
-                if err != nil </span><span class="cov0" title="0">{
+                if err != nil </span><span class="cov8" title="1">{
                         return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode signature. %w", err)
                 }</span>
         }
@@ -901,7 +904,8 @@ func extractFields(ptr *map[string]string) (encrypted bool, nonce, sig, eph, aad
 
         //        if there is exactly one remaining key, and it's called "aad", we're good
         if len(headers) == 1 &amp;&amp; headers["aad"] != "" </span><span class="cov0" title="0">{
-                aad, err = hex.DecodeString(headers["aad"])
+                dst := make([]byte, 0, base64.StdEncoding.DecodedLen(len(headers["aad"])))
+                _, err = base64.StdEncoding.Decode(dst, []byte(headers["aad"]))
                 if err != nil </span><span class="cov0" title="0">{
                         return encrypted, nonce, sig, eph, aad, fmt.Errorf("could not decode aad. %w", err)
                 }</span>
@@ -909,14 +913,19 @@ func extractFields(ptr *map[string]string) (encrypted bool, nonce, sig, eph, aad
                 return encrypted, nonce, sig, eph, aad, err</span>
         }
 
-        //        if there is more than one remaining key, none of them can be called "aad".
+        //        if there is more than zero remaining keys, none of them can be called "aad".
         //        therefore, aad becomes a binary-encoded map of these headers
         <span class="cov8" title="1">if _, exists := headers["aad"]; !exists </span><span class="cov8" title="1">{
                 aad, err = smap.LexicalFrom(headers).MarshalBinary()
                 return encrypted, nonce, sig, eph, aad, err
         }</span>
 
-        //        otherwise, error condition.
+        //        if there are no custom headers at all, there is no AAD, which is fine.
+        <span class="cov0" title="0">if len(headers) == 0 </span><span class="cov0" title="0">{
+                return encrypted, nonce, sig, eph, aad, err
+        }</span>
+
+        //        It is an error to have an aad header and any other custom header(s).
         <span class="cov0" title="0">err = fmt.Errorf("there was an aad header in addition to %v", headers)
         return encrypted, nonce, sig, eph, aad, err</span>
 
@@ -959,7 +968,7 @@ func (msg *Message) UnmarshalPEM(b []byte) error <span class="cov8" title="1">{
                 return errors.New("could not decode PEM block")
         }</span>
         <span class="cov8" title="1">err := msg.reconstituteFromPEM(block)
-        if err != nil </span><span class="cov0" title="0">{
+        if err != nil </span><span class="cov8" title="1">{
                 return err
         }</span>
         <span class="cov8" title="1">return nil</span>
@@ -1128,7 +1137,7 @@ func (pr *Principal) initialize() <span class="cov8" title="1">{
         pr.Peers = make(peerStore)
 }</span>
 
-// expound adds derived values to Props.
+// expound() adds derived values to Props.
 // Good for situations where you want maximum context.
 func (pr *Principal) expound() <span class="cov8" title="1">{
         pr.MustBeValid()
@@ -1136,7 +1145,7 @@ func (pr *Principal) expound() <span class="cov8" title="1">{
         pr.Props["nick"] = nick
 }</span>
 
-// condense removes derived values from Props.
+// condense() removes derived values from Props.
 // Good for brevity and avoiding confusion about which values are derived and which are not.
 func (pr *Principal) condense() <span class="cov8" title="1">{
         pr.MustBeValid()

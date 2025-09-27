@@ -30,6 +30,10 @@ func (k Key) Bytes() []byte {
 	return append(k[0][:], k[1][:]...)
 }
 
+func (k PrivateKey) Bytes() []byte {
+	return Key(k).Bytes()
+}
+
 func (k PrivateKey) Encryption() SubKey {
 	return SubKey(k[0][:])
 }

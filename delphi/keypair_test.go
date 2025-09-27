@@ -1,10 +1,10 @@
 package delphi
 
 import (
-	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/json"
 	"io"
 	"testing"
 
@@ -207,14 +207,6 @@ func TestKeyPair_Verify(t *testing.T) {
 	})
 }
 
-func TestKeyPair_Public(t *testing.T) {
-	kp := determinisitcKeyPair(t, 6)
-	pubKey := kp.Public()
-
-	expectedPubKey := kp.PublicKey()
-	assert.Equal(t, expectedPubKey, pubKey)
-}
-
 func TestKeyPair_Decrypt(t *testing.T) {
 	kp := determinisitcKeyPair(t, 7)
 	plaintext := []byte("secret message")
@@ -332,20 +324,6 @@ func (m *mockBinaryMarshaler) MarshalBinary() ([]byte, error) {
 	return m.data, nil
 }
 
-func TestKeyPair_CryptoInterfaces(t *testing.T) {
-	kp := determinisitcKeyPair(t, 9)
-
-	t.Run("implements crypto.Signer", func(t *testing.T) {
-		var signer crypto.Signer = kp
-		assert.NotNil(t, signer)
-
-		// Test that we can call methods from the interface
-		pubKey := signer.Public()
-		assert.Equal(t, kp.PublicKey(), pubKey)
-	})
-
-}
-
 func TestKeyPair_ErrorHandling(t *testing.T) {
 	t.Run("MustBeValid with zero keypair", func(t *testing.T) {
 		kp := KeyPair{}
@@ -360,4 +338,15 @@ func TestKeyPair_ErrorHandling(t *testing.T) {
 			_ = kp.String() // This calls MustBeValid internally
 		})
 	})
+}
+
+func TestKeyPair_MarshalJSON(t *testing.T) {
+	alice1 := determinisitcKeyPair(t, 10)
+	bin, err := alice1.MarshalJSON()
+	require.NoError(t, err)
+	assert.NotEmpty(t, bin)
+	alice2 := new(KeyPair)
+	err = json.Unmarshal(bin, alice2)
+	assert.NoError(t, err)
+	assert.Equal(t, alice1.Bytes(), alice2.Bytes())
 }

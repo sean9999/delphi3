@@ -146,6 +146,8 @@ func (kp KeyPair) Verify(pubKey crypto.PublicKey, digest []byte, signature []byt
 	return ed25519.Verify(pubBytes, digest, signature)
 }
 
+var _ crypto.Signer = KeyPair{}
+
 func (kp KeyPair) Public() crypto.PublicKey {
 	return kp.PublicKey()
 }
